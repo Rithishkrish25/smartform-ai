@@ -742,9 +742,40 @@ def parse_questions_text(text):
     """Deterministic parser: no AI call, no tokens. Handles numbered questions,
     A-D options, answer keys, marks, true/false and descriptive questions."""
     blocks, cur = [], None
+    answer_key = {}
+    kept = []
     for raw in text.replace("\r\n", "\n").split("\n"):
+        km = re.match(r"^\s*(?:answers?|answer key|key)\s*[:\-]\s*((?:\d+\s*[-\.:)]?\s*[A-Ha-h][\s,;]*)+)$", raw.strip(), re.I)
+        if km:
+            for num, letter in re.findall(r"(\d+)\s*[-\.:)]?\s*([A-Ha-h])", km.group(1)):
+                answer_key[int(num)] = letter.upper()
+            continue
+        kept.append(raw)
+    for raw in kept:
         line = raw.strip()
         if not line: continue
+        markers = list(re.finditer(r"(?:^|\s)([A-Ha-h])[\)\.]\s+", line))
+        if len(markers) >= 2 and [m.group(1).upper() for m in markers] == [chr(65 + i) for i in range(len(markers))]:
+            head = line[:markers[0].start()].strip()
+            head = re.sub(r"^(?:Q(?:uestion)?\s*)?\d+\s*[\)\.\:]\s*", "", head, flags=re.I)
+            if head:
+                cur = {"title": head, "options": [], "_letters": {}, "correct": [],
+                       "marks": 1, "difficulty": "", "warnings": []}
+                blocks.append(cur)
+            if cur is not None:
+                for i, m in enumerate(markers):
+                    end = markers[i + 1].start() if i + 1 < len(markers) else len(line)
+                    opt = line[m.end():end].strip(" ,;")
+                    if opt:
+                        cur["options"].append(opt)
+                        cur["_letters"][m.group(1).upper()] = opt
+            continue
+        if "|" in line and cur is not None and not cur["options"] and len(line.split("|")) >= 2:
+            for i, part in enumerate(line.split("|")):
+                opt = part.strip()
+                if opt:
+                    cur["options"].append(opt); cur["_letters"][chr(65 + i)] = opt
+            continue
         qm, om, am = Q_RE.match(line), OPT_RE.match(line), ANS_RE.match(line)
         if qm and not (cur and cur["options"] and len(line) < 4):
             cur = {"title": qm.group(1).strip(), "options": [], "_letters": {}, "correct": [],
@@ -762,13 +793,20 @@ def parse_questions_text(text):
                 cur["correct"] = [val]
             continue
         if om and len(om.group(2)) > 0:
-            cur["options"].append(om.group(2).strip()); cur["_letters"][om.group(1).upper()] = om.group(2).strip()
+            opt = om.group(2).strip()
+            starred = opt.endswith("*") or opt.endswith("✓") or opt.startswith("*")
+            opt = opt.strip("*✓ ").strip()
+            cur["options"].append(opt); cur["_letters"][om.group(1).upper()] = opt
+            if starred: cur["correct"].append(opt)
             continue
         if cur["options"]:
             cur["options"][-1] += " " + line
         else:
             cur["title"] += " " + line
     seen, out = set(), []
+    for idx, b in enumerate(blocks, start=1):
+        if idx in answer_key and answer_key[idx] in b.get("_letters", {}):
+            b.setdefault("_answer_letters", []).append(answer_key[idx])
     for b in blocks:
         m = MARKS_RE.search(b["title"])
         if m: b["marks"] = float(m.group(1)); b["title"] = MARKS_RE.sub("", b["title"]).strip()

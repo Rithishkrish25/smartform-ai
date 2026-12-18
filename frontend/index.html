@@ -122,10 +122,13 @@ function drawBuilder(){const st=F.settings;
  <div class="row"><label>Theme colour <input type="color" style="width:56px;padding:2px" value="${esc(F.theme.color||'#0f766e')}" onchange="upd(()=>F.theme.color=this.value)"></label>
  <label style="flex:1">Cover image URL<input value="${esc(F.theme.cover||'')}" onchange="upd(()=>F.theme.cover=this.value)" placeholder="https://…"></label>
  <label style="flex:1">Institution logo URL<input value="${esc(F.theme.logo||'')}" onchange="upd(()=>F.theme.logo=this.value)" placeholder="https://…"></label></div></div>
- <div class="card"><h3 style="margin-top:0">✨ Add questions with AI <span class="mut">(manual adding below never uses AI tokens)</span></h3>
- <div class="row"><button class="btn navy" onclick="aiImportModal()">📋 AI Import — paste questions</button>
- <button class="btn navy" onclick="aiGenerateModal()">🤖 AI Generate questions</button>
- <button class="btn ghost" onclick="bankPicker()">🏦 From question bank</button></div></div>
+ <div class="card" style="border:2px solid var(--teal2)"><h3 style="margin-top:0">⚡ Quick add — paste all questions & choices together</h3>
+ <p class="mut" style="margin-top:0">10 questions irundhaalum fulla paste pannu macha — question-um choice-um naane pirikkiren. Last-la correct answer mattum tap panni finalise pannu. <b>0 AI tokens.</b></p>
+ <textarea id="quickPaste" rows="7" placeholder="1. What is AI? A) ML B) Human intelligence C) Simulation of human intelligence D) Data science&#10;2. Which language is used in AI?&#10;A) Python&#10;B) Java&#10;C) HTML&#10;D) CSS&#10;... apdiye 10 question-um paste pannu. Answer key irundha last line: Answers: 1-C 2-A"></textarea>
+ <div class="row" style="margin-top:10px"><button class="btn" style="padding:12px 22px" onclick="runQuickImport()">⚡ Split questions & choices</button>
+ <button class="btn navy" onclick="aiGenerateModal()">🤖 AI Generate</button>
+ <button class="btn ghost" onclick="bankPicker()">🏦 Question bank</button>
+ <span class="mut" id="quickState"></span></div></div>
  ${F.sections.map((sec,si)=>`<div class="card" style="background:#f8fafc">
    <div class="row"><input style="font-weight:700;flex:1" value="${esc(sec.title)}" onchange="upd(()=>F.sections[${si}].title=this.value)">
    <button class="btn ghost sm" onclick="moveSection(${si},-1)">↑</button><button class="btn ghost sm" onclick="moveSection(${si},1)">↓</button>
@@ -222,7 +225,14 @@ function settingsCard(st){const chk=(k,l)=>`<label class="switch"><input type="c
  <span class="mut">Total marks: ${F.sections.flatMap(s=>s.questions).reduce((a,q)=>a+(+q.marks||0),0)}</span></div></div>`}
 
 /* ---------- AI import / generate with review ---------- */
-let reviewQs=[];
+let reviewQs=[], reviewNote='';
+async function runQuickImport(){const text=$('#quickPaste').value.trim();
+ if(!text)return toast('First questions paste pannu macha');
+ $('#quickState').textContent='Pirikkiren… (splitting)';
+ try{const d=await api('/api/ai/import',{method:'POST',body:JSON.stringify({text,use_ai:false})});
+ reviewQs=d.questions.map(q=>({...q,_sel:!q.duplicate}));
+ reviewModal(`✅ ${d.questions.length} questions pirichiten (0 tokens). Ippo last step: ovvoru question-kum correct answer-a tap panni finalise pannu.`)}
+ catch(e){err(e)}finally{$('#quickState')&&($('#quickState').textContent='')}}
 function aiImportModal(){modal(`<h3 style="margin-top:0">📋 AI Import questions</h3>
  <p class="mut">Paste questions from ChatGPT, Word, PDF text, notes or a question paper (up to ~100 at once).
  Parsing runs locally first — <b>0 AI tokens</b>. Tick AI refinement only for messy text.</p>
@@ -255,7 +265,10 @@ async function runGenerate(){$('#genState').textContent='Generating…';
  difficulty:$('#gDiff').value,marks:+$('#gMarks').value,language:$('#gLang').value})});
  reviewQs=d.questions.map(q=>({...q,_sel:true}));reviewModal(`Generated ${d.questions.length} questions${d.cached?' (cached, 0 new tokens)':''}. Review before adding.`)}
  catch(e){err(e);$('#genState').textContent=''}}
-function reviewModal(note){modal(`<h3 style="margin-top:0">Review questions</h3><p class="mut">${esc(note)}</p>
+function reviewModal(note){reviewNote=note;const answered=reviewQs.filter(q=>q.correct?.length).length;
+ modal(`<h3 style="margin-top:0">Review & finalise answers</h3><p class="mut">${esc(note)}</p>
+ <div class="row"><b>Answers finalised: ${answered} / ${reviewQs.length}</b>
+ <div class="bar" style="flex:1"><i style="width:${reviewQs.length?answered/reviewQs.length*100:0}%"></i></div></div><br>
  <div class="row"><button class="btn ghost sm" onclick="reviewQs.forEach(q=>q._sel=true);reviewModal('${esc(note)}')">Select all</button>
  <button class="btn ghost sm" onclick="reviewQs.forEach(q=>q._sel=false);reviewModal('${esc(note)}')">Select none</button>
  <span class="mut">${reviewQs.filter(q=>q._sel).length} of ${reviewQs.length} selected</span></div><br>
@@ -266,13 +279,18 @@ function reviewModal(note){modal(`<h3 style="margin-top:0">Review questions</h3>
   <label>Marks<input type="number" step="0.5" style="width:70px" value="${q.marks??1}" onchange="reviewQs[${i}].marks=+this.value"></label>
   <button class="btn ghost sm" onclick="regenOne(${i})" title="Regenerate only this question">↻</button>
   <button class="btn danger sm" onclick="reviewQs.splice(${i},1);reviewModal('${esc(note)}')">Delete</button></div>
-  ${(q.options||[]).map((o,oi)=>`<div class="opt"><input type="checkbox" style="width:auto" title="Correct answer" ${(q.correct||[]).includes(o)?'checked':''}
-    onchange="reviewCorrect(${i},${oi},this.checked)"><input type="text" value="${esc(o)}" onchange="reviewQs[${i}].options[${oi}]=this.value"></div>`).join('')}
+  ${(q.options||[]).map((o,oi)=>{const on=(q.correct||[]).includes(o);return `<div class="opt">
+    <button type="button" title="Tap = correct answer" onclick="tapAnswer(${i},${oi})"
+      style="width:42px;height:42px;border-radius:50%;font-weight:800;border:2px solid ${on?'#0f766e':'#cbd5e1'};
+      background:${on?'#0f766e':'#fff'};color:${on?'#fff':'#334155'}">${on?'✓':'ABCD'[oi]||oi+1}</button>
+    <input type="text" value="${esc(o)}" onchange="reviewQs[${i}].options[${oi}]=this.value"></div>`}).join('')}
   ${q.correct?.length?`<div class="mut">Correct: ${esc(q.correct.join(', '))}</div>`:'<div class="mut">No answer key detected — left blank (never guessed).</div>'}
   ${(q.warnings||[]).map(w=>`<div style="color:#b45309;font-size:13px">⚠ ${esc(w)}</div>`).join('')}
  </div>`).join('')}
- <div class="row"><button class="btn" onclick="importReviewed()">Import selected into form</button>
+ <div class="row"><button class="btn" style="padding:12px 22px" onclick="importReviewed()">✅ Finalise & add to form</button>
  <button class="btn ghost" onclick="closeModal()">Cancel</button></div>`)}
+function tapAnswer(i,oi){const q=reviewQs[i];const on=!(q.correct||[]).includes(q.options[oi]);
+ if(q.qtype!=='checkboxes')q.correct=[];reviewCorrect(i,oi,on);reviewModal(reviewNote)}
 function reviewCorrect(i,oi,on){const q=reviewQs[i];q.correct=q.correct||[];
  q.correct=on?[...new Set([...q.correct,q.options[oi]])]:q.correct.filter(c=>c!==q.options[oi])}
 async function regenOne(i){try{const q=reviewQs[i];const d=await api('/api/ai/regenerate-one',{method:'POST',body:JSON.stringify(q)});
