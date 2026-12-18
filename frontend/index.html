@@ -269,8 +269,17 @@ function reviewModal(note){reviewNote=note;const answered=reviewQs.filter(q=>q.c
  modal(`<h3 style="margin-top:0">Review & finalise answers</h3><p class="mut">${esc(note)}</p>
  <div class="row"><b>Answers finalised: ${answered} / ${reviewQs.length}</b>
  <div class="bar" style="flex:1"><i style="width:${reviewQs.length?answered/reviewQs.length*100:0}%"></i></div></div><br>
- <div class="row"><button class="btn ghost sm" onclick="reviewQs.forEach(q=>q._sel=true);reviewModal('${esc(note)}')">Select all</button>
- <button class="btn ghost sm" onclick="reviewQs.forEach(q=>q._sel=false);reviewModal('${esc(note)}')">Select none</button>
+ <div class="card" style="padding:14px;background:#f0fdfa"><b>One-time settings — ellathukum apply aagum</b>
+ <div class="row" style="margin-top:8px">
+ <label>Ellame type<select id="bulkType" style="width:190px">
+  <option value="">— change panna vendam —</option>
+  ${Object.entries(QTYPES).map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></label>
+ <label>Ellathukum marks<input id="bulkMarks" type="number" step="0.5" value="1" style="width:80px"></label>
+ <label class="switch"><input type="checkbox" id="bulkReq" checked> Ellame required</label>
+ <button class="btn sm" onclick="applyBulk()">Apply to all</button></div>
+ <div class="mut">Vera vera type venum-na, keezha ovvoru question-layum thaniya maathalam.</div></div>
+ <div class="row"><button class="btn ghost sm" onclick="reviewQs.forEach(q=>q._sel=true);reviewModal(reviewNote)">Select all</button>
+ <button class="btn ghost sm" onclick="reviewQs.forEach(q=>q._sel=false);reviewModal(reviewNote)">Select none</button>
  <span class="mut">${reviewQs.filter(q=>q._sel).length} of ${reviewQs.length} selected</span></div><br>
  ${reviewQs.map((q,i)=>`<div class="card" style="padding:14px">
   <div class="row"><input type="checkbox" style="width:auto" ${q._sel?'checked':''} onchange="reviewQs[${i}]._sel=this.checked">
@@ -278,7 +287,7 @@ function reviewModal(note){reviewNote=note;const answered=reviewQs.filter(q=>q.c
   <select style="width:170px" onchange="reviewQs[${i}].qtype=this.value">${Object.entries(QTYPES).map(([v,l])=>`<option value="${v}" ${q.qtype===v?'selected':''}>${l}</option>`).join('')}</select>
   <label>Marks<input type="number" step="0.5" style="width:70px" value="${q.marks??1}" onchange="reviewQs[${i}].marks=+this.value"></label>
   <button class="btn ghost sm" onclick="regenOne(${i})" title="Regenerate only this question">↻</button>
-  <button class="btn danger sm" onclick="reviewQs.splice(${i},1);reviewModal('${esc(note)}')">Delete</button></div>
+  <button class="btn danger sm" onclick="reviewQs.splice(${i},1);reviewModal(reviewNote)">Delete</button></div>
   ${(q.options||[]).map((o,oi)=>{const on=(q.correct||[]).includes(o);return `<div class="opt">
     <button type="button" title="Tap = correct answer" onclick="tapAnswer(${i},${oi})"
       style="width:42px;height:42px;border-radius:50%;font-weight:800;border:2px solid ${on?'#0f766e':'#cbd5e1'};
@@ -287,7 +296,8 @@ function reviewModal(note){reviewNote=note;const answered=reviewQs.filter(q=>q.c
   ${q.correct?.length?`<div class="mut">Correct: ${esc(q.correct.join(', '))}</div>`:'<div class="mut">No answer key detected — left blank (never guessed).</div>'}
   ${(q.warnings||[]).map(w=>`<div style="color:#b45309;font-size:13px">⚠ ${esc(w)}</div>`).join('')}
  </div>`).join('')}
- <div class="row"><button class="btn" style="padding:12px 22px" onclick="importReviewed()">✅ Finalise & add to form</button>
+ <div class="row"><button class="btn ghost" onclick="importReviewed()">Add to form only</button>
+ <button class="btn" style="padding:12px 22px" onclick="importAndPublish()">🚀 Finalise, publish & get student link</button>
  <button class="btn ghost" onclick="closeModal()">Cancel</button></div>`)}
 function tapAnswer(i,oi){const q=reviewQs[i];const on=!(q.correct||[]).includes(q.options[oi]);
  if(q.qtype!=='checkboxes')q.correct=[];reviewCorrect(i,oi,on);reviewModal(reviewNote)}
@@ -295,6 +305,19 @@ function reviewCorrect(i,oi,on){const q=reviewQs[i];q.correct=q.correct||[];
  q.correct=on?[...new Set([...q.correct,q.options[oi]])]:q.correct.filter(c=>c!==q.options[oi])}
 async function regenOne(i){try{const q=reviewQs[i];const d=await api('/api/ai/regenerate-one',{method:'POST',body:JSON.stringify(q)});
  reviewQs[i]={...d.questions[0],_sel:true};reviewModal('Regenerated 1 question.')}catch(e){err(e)}}
+function applyBulk(){const t=$('#bulkType').value,m=+$('#bulkMarks').value,r=$('#bulkReq').checked;
+ reviewQs.forEach(q=>{if(t)q.qtype=t;q.marks=m;q.required=r});reviewModal(reviewNote);
+ toast('Ellathukum apply panniten ✓')}
+async function importAndPublish(){
+ const missing=reviewQs.filter(q=>q._sel&&q.options?.length&&!q.correct?.length).length;
+ if(missing&&!confirm(missing+' question-ku innum correct answer tap pannala. Apdiye publish pannava?'))return;
+ importReviewed();
+ F.settings={...F.settings,quiz:true,accepting:true,collect_name:true,collect_register:true,
+   show_results:F.settings.show_results||'later'};
+ try{await api('/api/forms/'+F.id,{method:'PUT',body:JSON.stringify(F)});
+ const d=await api('/api/forms/'+F.id+'/status',{method:'POST',body:JSON.stringify({status:'published'})});
+ F.status='published';drawBuilder();shareModal();
+ toast('✅ Test ready! Indha link-a students-ku anuppu macha')}catch(e){err(e)}}
 function importReviewed(){const sel=reviewQs.filter(q=>q._sel).map(({_sel,warnings,duplicate,...q})=>({description:'',columns:[],correct:[],required:true,negative_marks:0,image_url:'',validation:{},...q}));
  if(!sel.length)return toast('Select at least one question');
  upd(()=>F.sections[F.sections.length-1].questions.push(...sel));closeModal();toast(sel.length+' questions added ✓')}

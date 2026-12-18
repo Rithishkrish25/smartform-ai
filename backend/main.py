@@ -742,6 +742,7 @@ def parse_questions_text(text):
     """Deterministic parser: no AI call, no tokens. Handles numbered questions,
     A-D options, answer keys, marks, true/false and descriptive questions."""
     blocks, cur = [], None
+    pending_letter = None
     answer_key = {}
     kept = []
     for raw in text.replace("\r\n", "\n").split("\n"):
@@ -754,6 +755,15 @@ def parse_questions_text(text):
     for raw in kept:
         line = raw.strip()
         if not line: continue
+        lone = re.match(r"^\(?([A-Ha-h])\)?[\).\:]?$", line)
+        if lone and cur is not None:
+            pending_letter = lone.group(1).upper(); continue
+        if pending_letter and cur is not None:
+            opt = line.strip("*✓ ").strip()
+            starred = line.endswith("*") or line.endswith("✓")
+            cur["options"].append(opt); cur["_letters"][pending_letter] = opt
+            if starred: cur["correct"].append(opt)
+            pending_letter = None; continue
         markers = list(re.finditer(r"(?:^|\s)([A-Ha-h])[\)\.]\s+", line))
         if len(markers) >= 2 and [m.group(1).upper() for m in markers] == [chr(65 + i) for i in range(len(markers))]:
             head = line[:markers[0].start()].strip()
