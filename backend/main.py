@@ -443,7 +443,7 @@ def duplicate_form(fid: str, user=Depends(current_user), s=Depends(db)):
     s.commit(); return form_out(s, nf)
 @app.get("/api/public/forms/{slug}/qr.svg")
 def form_qr(slug: str, request: Request, s=Depends(db)):
-    f = (s.query(Form).options(selectinload(Form.sections).selectinload(FormSection.questions))
+    f = (s.query(Form).options(selectinload(Form.sections).selectinload(Section.questions))
          .filter_by(slug=slug).first())
     if not f: raise HTTPException(404, "Form not found")
     url = str(request.base_url) + f"forms/{f.slug}"
@@ -457,7 +457,7 @@ def form_qr(slug: str, request: Request, s=Depends(db)):
 
 # ---------- public student form ----------
 def public_form(s, slug):
-    f = (s.query(Form).options(selectinload(Form.sections).selectinload(FormSection.questions))
+    f = (s.query(Form).options(selectinload(Form.sections).selectinload(Section.questions))
          .filter_by(slug=slug).first())
     if not f: raise HTTPException(404, "Form not found")
     return f
