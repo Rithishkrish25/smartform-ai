@@ -117,7 +117,7 @@ function drawBuilder(){const st=F.settings;
  <button class="btn ghost sm" onclick="undo()">↩ Undo</button><button class="btn ghost sm" onclick="redo()">↪ Redo</button>
  <button class="btn ghost sm" onclick="previewForm()">Preview</button>
  <button class="btn ghost sm" onclick="shareModal()">Share / QR</button>
- ${F.status!=='published'?`<button class="btn sm" onclick="setStatus('published')">Publish</button>`:`<button class="btn navy sm" onclick="setStatus('closed')">Close form</button>`}
+ ${F.status!=='published'?`<button class="btn sm" onclick="setStatus('published')">🚀 Publish & get link</button>`:`<button class="btn navy sm" onclick="if(confirm('Close panna students ini answer panna mudiyaadhu. Sure-a?'))setStatus('closed')">Close (stop responses)</button>`}
  ${F.status==='closed'?`<button class="btn sm" onclick="setStatus('published')">Reopen</button>`:''}</div><br>
  <div class="card"><div class="cover" style="background:${esc(F.theme.color||'#0f766e')};${F.theme.cover?`background-image:url(${esc(F.theme.cover)});background-size:cover`:''}"></div>
  <input style="font-size:26px;font-weight:800;border:0;padding:4px" value="${esc(F.title)}" onchange="upd(()=>F.title=this.value)" placeholder="Form title">
