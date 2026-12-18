@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import (Boolean, Column, DateTime, Float, ForeignKey, Integer,
                         String, Text, create_engine, func)
-from sqlalchemy.orm import declarative_base, relationship, sessionmaker
+from sqlalchemy.orm import declarative_base, relationship, sessionmaker, selectinload
 
 BASE = Path(__file__).resolve().parent.parent
 DATABASE_URL = os.getenv("DATABASE_URL") or ("sqlite:////tmp/smartform.db" if os.getenv("VERCEL") else f"sqlite:///{BASE/'smartform.db'}")
@@ -31,7 +31,7 @@ UPLOAD_DIR = Path("/tmp/uploads") if os.getenv("VERCEL") else BASE / "uploads"
 if DATABASE_URL.startswith("postgres"):  # Neon/Vercel Postgres via psycopg v3
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg://", 1).replace(
         "postgresql://", "postgresql+psycopg://", 1)
-engine = create_engine(DATABASE_URL, pool_pre_ping=True, connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {})
+engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=5, max_overflow=10, pool_recycle=300, connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {})
 Session = sessionmaker(bind=engine, autoflush=False)
 Base = declarative_base()
 now = lambda: datetime.now(timezone.utc)
@@ -443,7 +443,8 @@ def duplicate_form(fid: str, user=Depends(current_user), s=Depends(db)):
     s.commit(); return form_out(s, nf)
 @app.get("/api/public/forms/{slug}/qr.svg")
 def form_qr(slug: str, request: Request, s=Depends(db)):
-    f = s.query(Form).filter_by(slug=slug).first()
+    f = (s.query(Form).options(selectinload(Form.sections).selectinload(FormSection.questions))
+         .filter_by(slug=slug).first())
     if not f: raise HTTPException(404, "Form not found")
     url = str(request.base_url) + f"forms/{f.slug}"
     try:
@@ -456,7 +457,8 @@ def form_qr(slug: str, request: Request, s=Depends(db)):
 
 # ---------- public student form ----------
 def public_form(s, slug):
-    f = s.query(Form).filter_by(slug=slug).first()
+    f = (s.query(Form).options(selectinload(Form.sections).selectinload(FormSection.questions))
+         .filter_by(slug=slug).first())
     if not f: raise HTTPException(404, "Form not found")
     return f
 def form_open(f, s):
