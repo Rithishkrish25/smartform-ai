@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      SECRET_KEY: change-this-long-random-string
+      DATABASE_URL: postgresql://smartform:smartform@db:5432/smartform
+      AI_PROVIDER: gemini
+      AI_MODEL: gemini-2.0-flash
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    depends_on: [db]
+  db:
+    image: postgres:16
+    environment: {POSTGRES_USER: smartform, POSTGRES_PASSWORD: smartform, POSTGRES_DB: smartform}
+    volumes: [pgdata:/var/lib/postgresql/data]
+volumes: {pgdata: {}}
