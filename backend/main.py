@@ -671,14 +671,16 @@ def release(fid: str, user=Depends(current_user), s=Depends(db)):
 @app.get("/api/forms/{fid}/export")
 def export(fid: str, format: str = "csv", user=Depends(current_user), s=Depends(db)):
     f = own_form(s, user, fid)
-    rows = s.query(FormResponse).filter_by(form_id=f.id).all()
+    rows = sorted(s.query(FormResponse).filter_by(form_id=f.id).all(),
+                  key=lambda r: (r.score is None, -(r.score or 0)))
     questions = [q for sec in f.sections for q in sec.questions if q.qtype != "section_heading"]
-    header = ["Name","Email","Register No","Class","Submitted","Score","Total","Percent"] + [q.title for q in questions]
+    header = ["Rank","Name","Email","Register No","Class","Submitted","Score","Total","Percent","Result"] + [q.title for q in questions]
     data = []
-    for r in rows:
+    for i, r in enumerate(rows, 1):
         amap = {a.question_id: jload(a.value, "") for a in r.answers}
-        data.append([r.student_name, r.student_email, r.register_number, r.class_name, str(r.submitted_at),
-                     r.score, r.total_marks, round(r.score/r.total_marks*100,1) if r.score is not None and r.total_marks else ""]
+        data.append([i, r.student_name, r.student_email, r.register_number, r.class_name, str(r.submitted_at),
+                     r.score, r.total_marks, round(r.score/r.total_marks*100,1) if r.score is not None and r.total_marks else "",
+                     "" if r.passed is None else ("Pass" if r.passed else "Fail")]
                     + [", ".join(map(str, amap.get(q.id))) if isinstance(amap.get(q.id), list) else amap.get(q.id, "") for q in questions])
     fname = re.sub(r"[^a-z0-9]+","-",f.title.lower()).strip("-") or "responses"
     if format == "xlsx":

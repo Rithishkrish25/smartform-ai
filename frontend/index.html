@@ -419,24 +419,30 @@ function previewForm(){pubForm={...F,closed_reason:null};pubSlug='';pubAnswers={
 async function responsesView(fid){shell('<p class="mut">Loading responses…</p>');
  const f=await api('/api/forms/'+fid);const d=await api('/api/forms/'+fid+'/responses');
  shell(`<div class="row"><a href="#/edit/${fid}">← Editor</a><h2 style="margin:0">${esc(f.title)} — Responses</h2><div class="sp"></div>
- <button class="btn ghost sm" onclick="downloadExport('${fid}','csv')">Export CSV</button>
- <button class="btn ghost sm" onclick="downloadExport('${fid}','xlsx')">Excel</button>
- <button class="btn ghost sm" onclick="downloadExport('${fid}','pdf')">PDF</button>
+ <button class="btn ghost sm" onclick="downloadExport('${fid}','csv')">⬇ CSV</button>
+ <button class="btn sm" onclick="downloadExport('${fid}','xlsx')">⬇ Excel</button>
+ <button class="btn navy sm" onclick="downloadExport('${fid}','pdf')">⬇ PDF</button>
  <button class="btn sm" onclick="releaseResults('${fid}')">Release results</button></div><br>
- <div class="grid">${[['Total responses',d.total],['Average score',d.average_score??'—'],['Average %',d.average_percent??'—'],['Passed',d.pass_count]]
-  .map(([k,v])=>`<div class="card"><div class="mut">${k}</div><div class="stat">${v}</div></div>`).join('')}</div>
+ ${(()=>{const sc=d.responses.filter(r=>r.score!=null).sort((a,b)=>b.score-a.score);
+  const hi=sc[0],lo=sc[sc.length-1];
+  return `<div class="grid">${[['👥 Attended (total students)',d.total],
+   ['🏆 Highest mark',hi?hi.score+' / '+hi.total_marks+' — '+esc(hi.student_name):'—'],
+   ['📉 Lowest mark',lo?lo.score+' / '+lo.total_marks+' — '+esc(lo.student_name):'—'],
+   ['Average %',d.average_percent??'—'],['✅ Passed',d.pass_count]]
+  .map(([k,v])=>`<div class="card"><div class="mut">${k}</div><div class="stat" style="font-size:20px">${v}</div></div>`).join('')}</div>`})()}
  <div class="card"><h3 style="margin-top:0">Question-wise analytics</h3>
  ${d.question_stats.map(q=>{const max=Math.max(1,...Object.values(q.values));
   return `<p><b>${esc(q.question)}</b> <span class="mut">${q.answered} answered${q.correct?`, ${q.correct} correct`:''}</span></p>
   ${Object.entries(q.values).slice(0,8).map(([v,c])=>`<div class="row"><span style="width:180px" class="mut">${esc(v)}</span>
    <div class="bar" style="flex:1"><i style="width:${c/max*100}%"></i></div><b>${c}</b></div>`).join('')}`}).join('')||'<p class="mut">No answers yet.</p>'}</div>
- <div class="card"><div class="row"><h3 style="margin:0">Individual responses</h3><div class="sp"></div>
+ <div class="card"><div class="row"><h3 style="margin:0">🏅 Rank list — highest to lowest</h3><div class="sp"></div>
  <input style="width:240px" placeholder="Search name / email / register no" oninput="filterResp(this.value)"></div>
  <div id="respList">${respTable(fid,d.responses)}</div></div>`)}
 function respTable(fid,rows){window._respRows=rows;window._respFid=fid;
  if(!rows.length)return '<p class="mut">No responses yet. Publish the form and share its link.</p>';
- return `<table><tr><th>Student</th><th>Register</th><th>Submitted</th><th>Score</th><th>Result</th><th></th></tr>
- ${rows.map((r,i)=>`<tr><td>${esc(r.student_name)}<div class="mut">${esc(r.student_email)}</div></td><td>${esc(r.register_number)}</td>
+ rows=[...rows].sort((a,b)=>(b.score??-1)-(a.score??-1));window._respRows=rows;
+ return `<table><tr><th>Rank</th><th>Student</th><th>Register</th><th>Submitted</th><th>Score</th><th>Result</th><th></th></tr>
+ ${rows.map((r,i)=>`<tr><td><b>${i+1}</b></td><td>${esc(r.student_name)}<div class="mut">${esc(r.student_email)}</div></td><td>${esc(r.register_number)}</td>
  <td class="mut">${esc(String(r.submitted_at).slice(0,16))}</td><td>${r.score!=null?r.score+' / '+r.total_marks+' ('+r.percent+'%)':'—'}</td>
  <td>${r.pass==null?'—':r.pass?'<span class="badge">Pass</span>':'<span class="badge closed">Fail</span>'}</td>
  <td><button class="btn ghost sm" onclick="viewResponse(${i})">View / Evaluate</button></td></tr>`).join('')}</table>`}
