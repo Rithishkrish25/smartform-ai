@@ -185,7 +185,7 @@ def current_user(authorization: str = Header(default=""), s=Depends(db)):
             hmac.new(SECRET.encode(), f"{uid}.{exp}".encode(), hashlib.sha256).hexdigest(), sig):
         raise HTTPException(401, "Session expired, login again")
     u = s.get(User, uid)
-    if not u: raise HTTPException(401, "User not found")
+    if not u: raise HTTPException(401, "Session expired — please login again")
     return u
 def require(user, roles):
     if user.role not in roles: raise HTTPException(403, f"Only {'/'.join(roles)} can do this")
@@ -230,12 +230,12 @@ TEMPLATES = [
 def seed():
     s = Session()
     if not s.query(Institution).first():
-        inst = Institution(name="Demo Institute of Technology"); s.add(inst); s.flush()
-        dept = Department(institution_id=inst.id, name="Computer Science"); s.add(dept); s.flush()
-        for name, email, pw, role in [("Admin","admin@smartform.local","admin123","admin"),
-                                      ("Demo Faculty","faculty@smartform.local","faculty123","faculty"),
-                                      ("Demo Student","student@smartform.local","student123","student")]:
-            s.add(User(institution_id=inst.id, department_id=dept.id, name=name, email=email,
+        inst = Institution(id="demo-institution", name="Demo Institute of Technology"); s.add(inst); s.flush()
+        dept = Department(id="demo-department", institution_id=inst.id, name="Computer Science"); s.add(dept); s.flush()
+        for uid, name, email, pw, role in [("demo-admin","Admin","admin@smartform.local","admin123","admin"),
+                                      ("demo-faculty","Demo Faculty","faculty@smartform.local","faculty123","faculty"),
+                                      ("demo-student","Demo Student","student@smartform.local","student123","student")]:
+            s.add(User(id=uid, institution_id=inst.id, department_id=dept.id, name=name, email=email,
                        password_hash=hash_pw(pw), role=role))
         s.add(ClassRoom(institution_id=inst.id, department_id=dept.id, name="CSE-A", batch="2023-2027", academic_year="2026-27"))
         s.add(Subject(institution_id=inst.id, department_id=dept.id, name="Artificial Intelligence", code="CS801"))
@@ -404,6 +404,12 @@ def create_form(body: FormIn, user=Depends(current_user), s=Depends(db)):
     f = Form(institution_id=user.institution_id, owner_id=user.id, slug=slugify(body.title))
     s.add(f); s.flush(); save_form_body(s, f, body); audit(s, user, "create_form", f.title); s.commit()
     return form_out(s, f)
+@app.post("/api/forms/publish-new")
+def create_and_publish(body: FormIn, user=Depends(current_user), s=Depends(db)):
+    require(user, ["admin", "faculty"])
+    f = Form(institution_id=user.institution_id, owner_id=user.id, slug=slugify(body.title), status="published")
+    s.add(f); s.flush(); save_form_body(s, f, body); audit(s, user, "form_published", f.title); s.commit()
+    return {"id": f.id, "slug": f.slug, "status": f.status, "public_url": f"/forms/{f.slug}"}
 @app.get("/api/forms/{fid}")
 def get_form(fid: str, user=Depends(current_user), s=Depends(db)):
     return form_out(s, own_form(s, user, fid))

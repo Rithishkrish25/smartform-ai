@@ -38,7 +38,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let token=localStorage.getItem('sf_token')||'', me=null;
 async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(opts.headers||{})}});
- const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.detail||('Error '+r.status)); return d}
+ const d=await r.json().catch(()=>({}));
+ if(r.status===401&&!path.includes('/auth/')){token='';me=null;localStorage.removeItem('sf_token');
+  location.hash='#/login';render();throw new Error('Session expired macha — marupadiyum login pannu')}
+ if(!r.ok) throw new Error(d.detail||('Error '+r.status)); return d}
 function toast(m){$('#toast').innerHTML=`<div class="toast">${esc(m)}</div>`;setTimeout(()=>$('#toast').innerHTML='',3800)}
 function err(e){toast(e.message)}
 const QTYPES={short_answer:'Short answer',paragraph:'Paragraph',multiple_choice:'Multiple choice',checkboxes:'Checkboxes',dropdown:'Dropdown',linear_scale:'Linear scale',rating:'Rating',date:'Date',time:'Time',file_upload:'File upload',section_heading:'Section heading',mc_grid:'Multiple choice grid',checkbox_grid:'Checkbox grid'};
@@ -314,8 +317,11 @@ async function importAndPublish(){
  importReviewed();
  F.settings={...F.settings,quiz:true,accepting:true,collect_name:true,collect_register:true,
    show_results:F.settings.show_results||'later'};
+ try{let d;
  try{await api('/api/forms/'+F.id,{method:'PUT',body:JSON.stringify(F)});
- const d=await api('/api/forms/'+F.id+'/status',{method:'POST',body:JSON.stringify({status:'published'})});
+  d=await api('/api/forms/'+F.id+'/status',{method:'POST',body:JSON.stringify({status:'published'})});}
+ catch(e){d=await api('/api/forms/publish-new',{method:'POST',body:JSON.stringify(F)});
+  F.id=d.id;F.slug=d.slug;}
  F.status='published';drawBuilder();shareModal();
  toast('✅ Test ready! Indha link-a students-ku anuppu macha')}catch(e){err(e)}}
 function importReviewed(){const sel=reviewQs.filter(q=>q._sel).map(({_sel,warnings,duplicate,...q})=>({description:'',columns:[],correct:[],required:true,negative_marks:0,image_url:'',validation:{},...q}));
