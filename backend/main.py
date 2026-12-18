@@ -680,7 +680,8 @@ def export(fid: str, format: str = "csv", user=Depends(current_user), s=Depends(
         amap = {a.question_id: jload(a.value, "") for a in r.answers}
         data.append([i, r.student_name, r.student_email, r.register_number, r.class_name, str(r.submitted_at),
                      r.score, r.total_marks, round(r.score/r.total_marks*100,1) if r.score is not None and r.total_marks else "",
-                     "" if r.passed is None else ("Pass" if r.passed else "Fail")]
+                     "" if not (r.score is not None and r.total_marks) else
+                     ("Pass" if r.score/r.total_marks*100 >= float(jload(f.settings,{}).get("pass_percent",40)) else "Fail")]
                     + [", ".join(map(str, amap.get(q.id))) if isinstance(amap.get(q.id), list) else amap.get(q.id, "") for q in questions])
     fname = re.sub(r"[^a-z0-9]+","-",f.title.lower()).strip("-") or "responses"
     if format == "xlsx":
