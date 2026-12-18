@@ -293,7 +293,7 @@ function reviewModal(note){reviewNote=note;const answered=reviewQs.filter(q=>q.c
       style="width:42px;height:42px;border-radius:50%;font-weight:800;border:2px solid ${on?'#0f766e':'#cbd5e1'};
       background:${on?'#0f766e':'#fff'};color:${on?'#fff':'#334155'}">${on?'✓':'ABCD'[oi]||oi+1}</button>
     <input type="text" value="${esc(o)}" onchange="reviewQs[${i}].options[${oi}]=this.value"></div>`}).join('')}
-  ${q.correct?.length?`<div class="mut">Correct: ${esc(q.correct.join(', '))}</div>`:'<div class="mut">No answer key detected — left blank (never guessed).</div>'}
+  ${q.correct?.length?`<div style="color:#0f766e;font-weight:700">✅ Correct answer: ${esc(q.correct.join(', '))}</div>`:'<div style="color:#b45309;font-weight:600;font-size:13px">👆 Correct answer-ku A / B / C / D round button-a tap pannu macha</div>'}
   ${(q.warnings||[]).map(w=>`<div style="color:#b45309;font-size:13px">⚠ ${esc(w)}</div>`).join('')}
  </div>`).join('')}
  <div class="row"><button class="btn ghost" onclick="importReviewed()">Add to form only</button>
