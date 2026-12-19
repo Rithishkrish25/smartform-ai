@@ -2,37 +2,51 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SmartForm AI — Forms & Assessments for Colleges</title>
 <style>
-:root{--navy:#0b2a4a;--teal:#0f766e;--teal2:#14b8a6;--bg:#f4f7f9;--line:#dbe4ea;--mut:#64748b;--red:#dc2626}
-*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#0f172a}
-a{color:var(--teal);text-decoration:none}button{font:inherit;cursor:pointer}
-.btn{background:var(--teal);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:600}
-.btn:hover{background:#0b5e57}.btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--line)}
-.btn.danger{background:#fff;color:var(--red);border:1px solid #fecaca}.btn.sm{padding:5px 10px;font-size:13px}
-.btn.navy{background:var(--navy)}input,select,textarea{font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;width:100%}
-textarea{resize:vertical}label{font-size:13px;color:var(--mut);display:block;margin:8px 0 4px}
-.top{background:#fff;border-bottom:1px solid var(--line);padding:10px 22px;display:flex;align-items:center;gap:18px;position:sticky;top:0;z-index:20}
-.logo{font-weight:800;color:var(--navy);font-size:19px}.logo span{color:var(--teal)}
-.nav{display:flex;gap:14px;flex-wrap:wrap}.nav a{color:#334155;font-weight:600;font-size:14px}
-.wrap{max-width:1120px;margin:0 auto;padding:24px 18px 70px}.narrow{max-width:760px}
-.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
+:root{--navy:#0a2540;--ink:#0f172a;--teal:#0f766e;--teal2:#14b8a6;--violet:#6d28d9;--bg:#eef2f7;--line:#e2e8f0;--mut:#64748b;--red:#dc2626;
+--shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px -12px rgba(15,23,42,.18);--shadow-lg:0 2px 4px rgba(15,23,42,.06),0 20px 44px -16px rgba(10,37,64,.28)}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:linear-gradient(180deg,#e8eef6 0,#f4f7fb 320px);color:var(--ink);-webkit-font-smoothing:antialiased}
+a{color:var(--teal);text-decoration:none;font-weight:600}a:hover{text-decoration:underline}button{font:inherit;cursor:pointer}
+h1,h2,h3{letter-spacing:-.02em;color:var(--navy)}
+.btn{background:linear-gradient(135deg,var(--teal),#0d9488);color:#fff;border:0;border-radius:10px;padding:10px 18px;font-weight:700;box-shadow:0 6px 16px -6px rgba(15,118,110,.55);transition:.15s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 10px 20px -6px rgba(15,118,110,.6)}
+.btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--line);box-shadow:none}
+.btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+.btn.danger{background:#fff;color:var(--red);border:1px solid #fecaca;box-shadow:none}.btn.sm{padding:6px 12px;font-size:13px;border-radius:8px}
+.btn.navy{background:linear-gradient(135deg,var(--navy),#14406e);box-shadow:0 6px 16px -6px rgba(10,37,64,.55)}
+input,select,textarea{font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;width:100%;transition:.15s}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--teal2);box-shadow:0 0 0 3px rgba(20,184,166,.18)}
+textarea{resize:vertical}label{font-size:13px;font-weight:600;color:#475569;display:block;margin:10px 0 5px}
+.top{background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:12px 24px;display:flex;align-items:center;gap:20px;position:sticky;top:0;z-index:20}
+.logo{font-weight:900;color:var(--navy);font-size:20px;letter-spacing:-.03em;display:flex;align-items:center;gap:9px}
+.logo::before{content:"✓";display:grid;place-items:center;width:30px;height:30px;border-radius:9px;color:#fff;font-size:16px;background:linear-gradient(135deg,var(--teal),var(--violet));box-shadow:0 6px 14px -4px rgba(109,40,217,.5)}
+.logo span{background:linear-gradient(90deg,var(--teal),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+.nav{display:flex;gap:4px;flex-wrap:wrap}.nav a{color:#334155;font-weight:600;font-size:14px;padding:7px 11px;border-radius:8px}
+.nav a:hover{background:#f1f5f9;text-decoration:none;color:var(--navy)}
+.wrap{max-width:1140px;margin:0 auto;padding:28px 18px 80px}.narrow{max-width:780px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:16px;box-shadow:var(--shadow)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
-.stat{font-size:30px;font-weight:800;color:var(--navy)}.mut{color:var(--mut);font-size:13px}
-.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;background:#e0f2f1;color:var(--teal)}
+.stat{font-size:32px;font-weight:900;color:var(--navy);letter-spacing:-.03em}.mut{color:var(--mut);font-size:13px}
+.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#ccfbf1;color:#115e59}
 .badge.draft{background:#fef3c7;color:#92400e}.badge.closed{background:#fee2e2;color:#991b1b}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{flex:1}
-.qcard{border-left:5px solid var(--teal2)}.qcard:focus-within{box-shadow:0 4px 18px rgba(15,118,110,.15)}
+.qcard{border-left:5px solid var(--teal2)}.qcard:focus-within{box-shadow:var(--shadow-lg)}
 .opt{display:flex;gap:8px;align-items:center;margin:6px 0}.opt input[type=text]{flex:1}
-.modal{position:fixed;inset:0;background:rgba(11,42,74,.5);display:flex;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:24px 12px}
-.modal .box{background:#fff;border-radius:16px;max-width:860px;width:100%;padding:24px}
-.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 20px;border-radius:10px;z-index:99;max-width:92vw}
-table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line)}
-.bar{height:10px;background:#e2e8f0;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal2)}
-.cover{height:110px;border-radius:14px 14px 0 0;margin:-20px -20px 16px;background:var(--teal)}
-.req{color:var(--red)} .stars button{background:none;border:0;font-size:30px;color:#cbd5e1;padding:0 2px}.stars button.on{color:#f59e0b}
-.scale{display:flex;gap:8px;flex-wrap:wrap}.scale button{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:#fff;font-weight:700}
-.scale button.on{background:var(--teal);color:#fff}
-.switch{display:flex;align-items:center;gap:8px;font-size:14px;color:#0f172a}.switch input{width:auto}
-@media(max-width:640px){.top{padding:10px 12px}.wrap{padding:16px 10px 60px}}
+label.opt,div.opt:has(>input[type=radio]),div.opt:has(>input[type=checkbox]){padding:11px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;transition:.15s;font-size:15px;color:var(--ink);font-weight:500}
+label.opt:hover,div.opt:has(>input[type=radio]):hover,div.opt:has(>input[type=checkbox]):hover{border-color:var(--teal2);background:#f0fdfa}
+div.opt:has(>input:checked){border-color:var(--teal);background:#f0fdfa;box-shadow:0 0 0 3px rgba(20,184,166,.15)}
+.modal{position:fixed;inset:0;background:rgba(10,37,64,.55);backdrop-filter:blur(3px);display:flex;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:24px 12px}
+.modal .box{background:#fff;border-radius:18px;max-width:880px;width:100%;padding:26px;box-shadow:var(--shadow-lg)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:13px 22px;border-radius:12px;z-index:99;max-width:92vw;box-shadow:var(--shadow-lg);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;padding:10px;color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.05em;border-bottom:2px solid var(--line)}
+td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line)}tr:hover td{background:#f8fafc}
+.bar{height:10px;background:#e2e8f0;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--teal2));border-radius:99px}
+.cover{height:120px;border-radius:16px 16px 0 0;margin:-22px -22px 18px;background:linear-gradient(120deg,var(--teal),#0d9488 55%,var(--violet))}
+.req{color:var(--red)} .stars button{background:none;border:0;font-size:32px;color:#cbd5e1;padding:0 2px}.stars button.on{color:#f59e0b}
+.scale{display:flex;gap:8px;flex-wrap:wrap}.scale button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:#fff;font-weight:700}
+.scale button.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.switch{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);font-weight:500}.switch input{width:auto;accent-color:var(--teal)}
+input[type=radio],input[type=checkbox]{accent-color:var(--teal);width:18px;height:18px;flex:none}
+@media(max-width:640px){.top{padding:10px 12px}.wrap{padding:16px 10px 60px}.card{padding:16px}.cover{margin:-16px -16px 14px}}
 </style></head><body><div id="app"></div><div id="modal"></div><div id="toast"></div>
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -57,7 +71,7 @@ function closeModal(){$('#modal').innerHTML=''}
 /* ---------- auth ---------- */
 function loginView(){$('#app').innerHTML=`<div class="wrap narrow" style="padding-top:56px">
  <div style="text-align:center;margin-bottom:22px"><div class="logo" style="font-size:34px">Smart<span>Form</span> AI</div>
- <p class="mut">Google Forms-like builder for colleges — manual forms, AI question import & generation, shareable links, responses & analytics.</p></div>
+ <p class="mut" style="font-size:15px">Professional forms & assessments for colleges — paste questions, tap answers, share one link, see rank list & download Excel/PDF.</p></div>
  <div class="card"><h2 style="margin-top:0">Login</h2>
  <label>Email</label><input id="email" value="faculty@smartform.local">
  <label>Password</label><input id="pw" type="password" value="faculty123">

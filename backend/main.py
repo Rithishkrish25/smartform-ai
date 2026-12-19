@@ -162,7 +162,9 @@ class Notification(Base):
     message = Column(Text); is_read = Column(Boolean, default=False); created_at = Column(DateTime, default=now)
 
 Base.metadata.create_all(engine)
+from fastapi.middleware.gzip import GZipMiddleware
 app = FastAPI(title="SmartForm AI", version="1.0.0")
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 def db():
@@ -286,12 +288,13 @@ def question_out(q, public=False):
          "validation": jload(q.validation, {}), "subject": q.subject, "topic": q.topic, "difficulty": q.difficulty}
     if not public: d["correct"] = jload(q.correct, [])
     return d
+_pub_cache = {}
 def form_out(s, f, public=False, with_responses=False):
     d = {"id": f.id, "title": f.title, "description": f.description, "slug": f.slug, "status": f.status,
          "theme": jload(f.theme, {}), "settings": jload(f.settings, {}), "audience": jload(f.audience, {}),
          "results_released": f.results_released, "owner_id": f.owner_id,
          "created_at": str(f.created_at), "updated_at": str(f.updated_at),
-         "response_count": s.query(FormResponse).filter_by(form_id=f.id).count(),
+         "response_count": 0 if public else s.query(FormResponse).filter_by(form_id=f.id).count(),
          "sections": [{"id": sec.id, "title": sec.title, "description": sec.description,
                        "questions": [question_out(q, public) for q in sec.questions]} for sec in f.sections]}
     return d
@@ -313,7 +316,7 @@ def save_form_body(s, f, body: FormIn):
                 options=json.dumps(q.options), columns=json.dumps(q.columns), correct=json.dumps(q.correct),
                 marks=q.marks, negative_marks=q.negative_marks, image_url=q.image_url,
                 validation=json.dumps(q.validation), subject=q.subject, topic=q.topic, difficulty=q.difficulty))
-    f.updated_at = now()
+    f.updated_at = now(); _pub_cache.pop(f.slug, None)
 
 # ---------- auth & institution ----------
 @app.post("/api/auth/register")
@@ -428,7 +431,7 @@ def set_status(fid: str, body: dict, user=Depends(current_user), s=Depends(db)):
     if st not in ("draft", "published", "closed"): raise HTTPException(400, "Invalid status")
     if st == "published" and not any(sec.questions for sec in f.sections):
         raise HTTPException(400, "Add at least one question before publishing")
-    f.status = st; audit(s, user, f"form_{st}", f.title); s.commit()
+    f.status = st; _pub_cache.pop(f.slug, None); audit(s, user, f"form_{st}", f.title); s.commit()
     return {"status": f.status, "slug": f.slug, "public_url": f"/forms/{f.slug}"}
 @app.post("/api/forms/{fid}/duplicate")
 def duplicate_form(fid: str, user=Depends(current_user), s=Depends(db)):
@@ -478,8 +481,14 @@ def form_open(f, s):
     return None
 @app.get("/api/public/forms/{slug}")
 def get_public(slug: str, s=Depends(db)):
-    f = public_form(s, slug); data = form_out(s, f, public=True)
-    data["closed_reason"] = form_open(f, s)
+    import time as _t, copy as _copy
+    hit = _pub_cache.get(slug)
+    if hit and _t.time() - hit[0] < 60:
+        data = _copy.deepcopy(hit[1])
+    else:
+        f = public_form(s, slug); data = form_out(s, f, public=True)
+        data["closed_reason"] = form_open(f, s)
+        _pub_cache[slug] = (_t.time(), _copy.deepcopy(data))
     if jload(f.settings, {}).get("shuffle"):
         import random
         for sec in data["sections"]: random.shuffle(sec["questions"])
