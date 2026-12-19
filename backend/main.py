@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import (Boolean, Column, DateTime, Float, ForeignKey, Integer,
                         String, Text, create_engine, func)
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker, selectinload
+from sqlalchemy.pool import NullPool
 
 BASE = Path(__file__).resolve().parent.parent
 DATABASE_URL = os.getenv("DATABASE_URL") or ("sqlite:////tmp/smartform.db" if os.getenv("VERCEL") else f"sqlite:///{BASE/'smartform.db'}")
@@ -31,7 +32,7 @@ UPLOAD_DIR = Path("/tmp/uploads") if os.getenv("VERCEL") else BASE / "uploads"
 if DATABASE_URL.startswith("postgres"):  # Neon/Vercel Postgres via psycopg v3
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg://", 1).replace(
         "postgresql://", "postgresql+psycopg://", 1)
-engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=5, max_overflow=10, pool_recycle=300, connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {})
+engine = create_engine(DATABASE_URL, poolclass=NullPool, connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {})
 Session = sessionmaker(bind=engine, autoflush=False)
 Base = declarative_base()
 now = lambda: datetime.now(timezone.utc)
@@ -489,7 +490,7 @@ def get_public(slug: str, s=Depends(db)):
         f = public_form(s, slug); data = form_out(s, f, public=True)
         data["closed_reason"] = form_open(f, s)
         _pub_cache[slug] = (_t.time(), _copy.deepcopy(data))
-    if jload(f.settings, {}).get("shuffle"):
+    if (data.get("settings") or {}).get("shuffle"):
         import random
         for sec in data["sections"]: random.shuffle(sec["questions"])
     return data
