@@ -425,7 +425,7 @@ def update_form(fid: str, body: FormIn, user=Depends(current_user), s=Depends(db
     f = own_form(s, user, fid); save_form_body(s, f, body); s.commit(); return form_out(s, f)
 @app.post("/api/auth/change-password")
 def change_password(body: dict, user=Depends(current_user), s=Depends(db)):
-    if not verify_pw(body.get("current_password", ""), user.password_hash):
+    if not check_pw(body.get("current_password", ""), user.password_hash):
         raise HTTPException(400, "Current password is wrong")
     if len(body.get("new_password", "")) < 8: raise HTTPException(400, "New password must be at least 8 characters")
     user.password_hash = hash_pw(body["new_password"]); s.commit(); return {"ok": True}
