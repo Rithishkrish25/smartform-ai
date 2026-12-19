@@ -423,6 +423,18 @@ def get_form(fid: str, user=Depends(current_user), s=Depends(db)):
 @app.put("/api/forms/{fid}")
 def update_form(fid: str, body: FormIn, user=Depends(current_user), s=Depends(db)):
     f = own_form(s, user, fid); save_form_body(s, f, body); s.commit(); return form_out(s, f)
+@app.post("/api/auth/change-password")
+def change_password(body: dict, user=Depends(current_user), s=Depends(db)):
+    if not verify_pw(body.get("current_password", ""), user.password_hash):
+        raise HTTPException(400, "Current password is wrong")
+    if len(body.get("new_password", "")) < 8: raise HTTPException(400, "New password must be at least 8 characters")
+    user.password_hash = hash_pw(body["new_password"]); s.commit(); return {"ok": True}
+@app.delete("/api/forms/{fid}/responses/{rid}")
+def delete_response(fid: str, rid: str, user=Depends(current_user), s=Depends(db)):
+    f = own_form(s, user, fid)
+    r = s.query(FormResponse).filter_by(id=rid, form_id=f.id).first()
+    if not r: raise HTTPException(404, "Response not found")
+    s.delete(r); s.commit(); return {"ok": True}
 @app.delete("/api/forms/{fid}")
 def delete_form(fid: str, user=Depends(current_user), s=Depends(db)):
     f = own_form(s, user, fid); s.delete(f); audit(s, user, "delete_form", f.title); s.commit(); return {"ok": True}
@@ -804,6 +816,17 @@ def parse_questions_text(text):
                         cur["options"].append(opt)
                         cur["_letters"][m.group(1).upper()] = opt
             continue
+        # Inline pipe format: "3. Question text | Option A | Option B | ..."
+        pipe_parts = [p.strip() for p in line.split("|")] if "|" in line else []
+        if len(pipe_parts) >= 3 and pipe_parts[0] and all(pipe_parts[1:]):
+            head = re.sub(r"^(?:Q(?:uestion)?\s*)?\d+\s*[\)\.\:]\s*", "", pipe_parts[0], flags=re.I)
+            if head != pipe_parts[0] or "?" in pipe_parts[0]:
+                cur = {"title": head, "options": [], "_letters": {}, "correct": [],
+                       "marks": 1, "difficulty": "", "warnings": []}
+                blocks.append(cur)
+                for i, opt in enumerate(pipe_parts[1:]):
+                    cur["options"].append(opt); cur["_letters"][chr(65 + i)] = opt
+                continue
         if "|" in line and cur is not None and not cur["options"] and len(line.split("|")) >= 2:
             for i, part in enumerate(line.split("|")):
                 opt = part.strip()

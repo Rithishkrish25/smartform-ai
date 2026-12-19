@@ -62,7 +62,7 @@ const QTYPES={short_answer:'Short answer',paragraph:'Paragraph',multiple_choice:
 const CHOICE=['multiple_choice','checkboxes','dropdown'];
 function shell(inner){$('#app').innerHTML=`<div class="top"><div class="logo">Smart<span>Form</span> AI</div>
  ${me?`<nav class="nav"><a href="#/">Dashboard</a><a href="#/forms">My Forms</a><a href="#/templates">Templates</a><a href="#/bank">Question Bank</a><a href="#/ai-usage">AI Usage</a><a href="#/notifications">🔔 Notifications</a>${me.role==='admin'?'<a href="#/admin">Admin</a>':''}</nav><div class="sp"></div>
- <span class="mut">${esc(me.name)} · ${esc(me.role)}</span><button class="btn ghost sm" onclick="logout()">Logout</button>`:''}</div>
+ <span class="mut">${esc(me.name)} · ${esc(me.role)}</span><button class="btn ghost sm" onclick="changePw()">Change password</button><button class="btn ghost sm" onclick="logout()">Logout</button>`:''}</div>
  <div class="wrap">${inner}</div>`}
 function logout(){token='';me=null;localStorage.removeItem('sf_token');location.hash='#/login';render()}
 function modal(html){$('#modal').innerHTML=`<div class="modal" onclick="if(event.target===this)closeModal()"><div class="box">${html}</div></div>`}
@@ -459,7 +459,12 @@ function respTable(fid,rows){window._respRows=rows;window._respFid=fid;
  ${rows.map((r,i)=>`<tr><td><b>${i+1}</b></td><td>${esc(r.student_name)}<div class="mut">${esc(r.student_email)}</div></td><td>${esc(r.register_number)}</td>
  <td class="mut">${esc(String(r.submitted_at).slice(0,16))}</td><td>${r.score!=null?r.score+' / '+r.total_marks+' ('+r.percent+'%)':'—'}</td>
  <td>${r.pass==null?'—':r.pass?'<span class="badge">Pass</span>':'<span class="badge closed">Fail</span>'}</td>
- <td><button class="btn ghost sm" onclick="viewResponse(${i})">View / Evaluate</button></td></tr>`).join('')}</table>`}
+ <td><button class="btn ghost sm" onclick="viewResponse(${i})">View / Evaluate</button>
+ <button class="btn danger sm" onclick="delResp('${r.id}')">Delete</button></td></tr>`).join('')}</table>`}
+async function delResp(rid){if(!confirm('Indha response-a delete pannidava?'))return;
+ try{await api(`/api/forms/${window._respFid}/responses/${rid}`,{method:'DELETE'});toast('Response deleted');responsesView(window._respFid)}catch(e){err(e)}}
+async function changePw(){const cur=prompt('Current password:');if(!cur)return;const nw=prompt('New password (min 8 characters):');if(!nw)return;
+ try{await api('/api/auth/change-password',{method:'POST',body:JSON.stringify({current_password:cur,new_password:nw})});toast('Password changed ✓')}catch(e){err(e)}}
 async function filterResp(q){const d=await api('/api/forms/'+window._respFid+'/responses?q='+encodeURIComponent(q));
  $('#respList').innerHTML=respTable(window._respFid,d.responses)}
 function viewResponse(i){const r=window._respRows[i];
