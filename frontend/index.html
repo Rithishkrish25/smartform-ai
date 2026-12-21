@@ -347,7 +347,7 @@ async function importAndPublish(){
  const missing=reviewQs.filter(q=>q._sel&&q.options?.length&&!q.correct?.length).length;
  if(missing&&!confirm(missing+'  question(s) have no correct answer marked yet. Publish anyway?'))return;
  importReviewed();
- F.settings={...F.settings,quiz:true,accepting:true,collect_name:true,collect_register:true,one_response:true,
+ F.settings={...F.settings,quiz:true,accepting:true,collect_name:true,collect_register:true,one_response:true,shuffle:true,
    show_results:F.settings.show_results||'later'};
  try{let d;
  try{await api('/api/forms/'+F.id,{method:'PUT',body:JSON.stringify(F)});
@@ -425,7 +425,10 @@ function drawPublic(){const f=pubForm,st=f.settings||{};
  <div class="row"><button class="btn" style="padding:13px 34px" onclick="submitPublic()">Submit</button>
  <span class="mut">Answers auto-save on this device until you submit.</span></div>`}
  <p class="mut" style="text-align:center">Powered by SmartForm AI</p></div>`}
-let _timer=null;
+let _timer=null,_tabSwitches=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&pubForm&&!pubForm.closed_reason){
+ _tabSwitches++;const b=document.getElementById('timerBadge');
+ setTimeout(()=>toast('⚠ Tab switch detected ('+_tabSwitches+'). This is recorded for your staff.'),300)}});
 function startTimer(){clearInterval(_timer);const mins=pubForm.settings?.duration_minutes;if(!mins)return;
  let left=mins*60;_timer=setInterval(()=>{left--;const b=document.getElementById('timerBadge');
  if(b)b.textContent='⏱ '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
@@ -437,7 +440,7 @@ function updProgress(){const qs=pubForm.sections.flatMap(x=>x.questions).filter(
  if(tx)tx.textContent=done+' / '+qs.length+' questions answered'}
 async function submitPublic(){try{const payload=JSON.stringify({
  student_name:$('#sName')?.value||'',student_email:$('#sEmail')?.value||'',register_number:$('#sReg')?.value||'',
- class_name:$('#sClass')?.value||'',department:$('#sDept')?.value||'',access_code:$('#sCode')?.value||'',answers:pubAnswers});
+ class_name:$('#sClass')?.value||'',department:$('#sDept')?.value||'',access_code:$('#sCode')?.value||'',tab_switches:_tabSwitches,answers:pubAnswers});
  const d=editCtx?await api(`/api/public/responses/${editCtx.rid}?token=${encodeURIComponent(editCtx.tok)}`,{method:'PUT',body:payload})
    .then(x=>({...x,confirmation:'Your updated response has been saved.',edit_token:editCtx.tok}))
   :await api('/api/public/forms/'+pubSlug+'/submit',{method:'POST',body:payload});
@@ -507,9 +510,14 @@ function respTable(fid,rows){window._respRows=rows;window._respFid=fid;
  return `<table><tr><th>Rank</th><th>Student</th><th>Register</th><th>Submitted</th><th>Score</th><th>Result</th><th></th></tr>
  ${rows.map((r,i)=>`<tr><td><b>${i+1}</b></td><td>${esc(r.student_name)}<div class="mut">${esc(r.student_email)}</div></td><td>${esc(r.register_number)}</td>
  <td class="mut">${esc(String(r.submitted_at).slice(0,16))}</td><td>${r.score!=null?r.score+' / '+r.total_marks+' ('+r.percent+'%)':'—'}</td>
- <td>${r.pass==null?'—':r.pass?'<span class="badge">Pass</span>':'<span class="badge closed">Fail</span>'}</td>
+ <td>${r.pass==null?'—':r.pass?'<span class="badge">Pass</span>':'<span class="badge closed">Fail</span>'}
+ ${r.tab_switches?`<div class="mut">⚠ ${r.tab_switches} tab switch${r.tab_switches>1?'es':''}</div>`:''}</td>
  <td><button class="btn ghost sm" onclick="viewResponse(${i})">View / Evaluate</button>
- <button class="btn danger sm" onclick="delResp('${r.id}')">Delete</button></td></tr>`).join('')}</table>`}
+ <button class="btn danger sm" onclick="delResp('${r.id}')">Delete</button>
+ <button class="btn ghost sm" onclick="certPdf('${r.id}')">🎓 Certificate</button></td></tr>`).join('')}</table>`}
+async function certPdf(rid){const r=await fetch(`/api/forms/${window._respFid}/responses/${rid}/certificate.pdf`,{headers:{Authorization:'Bearer '+token}});
+ if(!r.ok)return toast('Certificate failed');const b=await r.blob();const a=document.createElement('a');
+ a.href=URL.createObjectURL(b);a.download='certificate.pdf';a.click()}
 async function delResp(rid){if(!confirm('Delete this response?'))return;
  try{await api(`/api/forms/${window._respFid}/responses/${rid}`,{method:'DELETE'});toast('Response deleted');responsesView(window._respFid)}catch(e){err(e)}}
 async function changePw(){const cur=prompt('Current password:');if(!cur)return;const nw=prompt('New password (min 8 characters):');if(!nw)return;

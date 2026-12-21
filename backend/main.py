@@ -114,6 +114,7 @@ class FormResponse(Base):
     register_number = Column(String, default=""); class_name = Column(String, default="")
     department = Column(String, default=""); edit_token = Column(String, default="")
     score = Column(Float, nullable=True); total_marks = Column(Float, nullable=True)
+    tab_switches = Column(Integer, default=0)
     submitted_at = Column(DateTime, default=now)
     form = relationship("Form", back_populates="responses")
     answers = relationship("Answer", back_populates="response", cascade="all,delete-orphan")
@@ -163,6 +164,10 @@ class Notification(Base):
     message = Column(Text); is_read = Column(Boolean, default=False); created_at = Column(DateTime, default=now)
 
 Base.metadata.create_all(engine)
+try:
+    from sqlalchemy import text as _t
+    with engine.begin() as _c: _c.execute(_t("ALTER TABLE responses ADD COLUMN tab_switches INTEGER DEFAULT 0"))
+except Exception: pass
 from fastapi.middleware.gzip import GZipMiddleware
 app = FastAPI(title="SmartForm AI", version="1.0.0")
 app.add_middleware(GZipMiddleware, minimum_size=500)
@@ -269,7 +274,7 @@ class FormIn(BaseModel):
     audience: dict = {}; sections: list[SectionIn] = []
 class SubmitIn(BaseModel):
     student_name: str = ""; student_email: str = ""; register_number: str = ""
-    class_name: str = ""; department: str = ""; answers: dict = {}; access_code: str = ""
+    class_name: str = ""; department: str = ""; answers: dict = {}; access_code: str = ""; tab_switches: int = 0
 class ImportIn(BaseModel):
     text: str; use_ai: bool = False
 class GenerateIn(BaseModel):
@@ -591,7 +596,7 @@ def submit(slug: str, body: SubmitIn, s=Depends(db)):
                 except re.error: pass
     r = FormResponse(form_id=f.id, student_name=body.student_name, student_email=body.student_email,
                      register_number=body.register_number, class_name=body.class_name,
-                     department=body.department, edit_token=secrets.token_urlsafe(24))
+                     department=body.department, tab_switches=body.tab_switches, edit_token=secrets.token_urlsafe(24))
     s.add(r); s.flush()
     total = sum(q.marks for q in questions if jload(q.correct, [])) if st.get("quiz") else None
     score = 0.0
@@ -620,7 +625,7 @@ def get_own_response(rid: str, token: str = "", s=Depends(db)):
     f = s.get(Form, r.form_id)
     if not jload(f.settings, {}).get("allow_edit"): raise HTTPException(403, "Editing is not allowed for this form")
     return {"slug": f.slug, "student_name": r.student_name, "student_email": r.student_email,
-            "register_number": r.register_number, "class_name": r.class_name, "department": r.department,
+            "register_number": r.register_number, "tab_switches": r.tab_switches or 0, "class_name": r.class_name, "department": r.department,
             "answers": {a.question_id: jload(a.value, "") for a in r.answers}}
 @app.put("/api/public/responses/{rid}")
 def edit_own_response(rid: str, body: SubmitIn, token: str = "", s=Depends(db)):
@@ -660,7 +665,7 @@ def notifications_read(user=Depends(current_user), s=Depends(db)):
 def response_out(s, f, r):
     qmap = {q.id: q for sec in f.sections for q in sec.questions}
     return {"id": r.id, "student_name": r.student_name, "student_email": r.student_email,
-      "register_number": r.register_number, "class_name": r.class_name, "score": r.score,
+      "register_number": r.register_number, "tab_switches": r.tab_switches or 0, "class_name": r.class_name, "score": r.score,
       "total_marks": r.total_marks, "percent": round(r.score/r.total_marks*100,1) if r.score is not None and r.total_marks else None,
       "pass": (r.score/r.total_marks*100 >= float(jload(f.settings,{}).get("pass_percent",40))) if r.score is not None and r.total_marks else None,
       "submitted_at": str(r.submitted_at),
@@ -702,6 +707,27 @@ def evaluate(fid: str, rid: str, body: dict, user=Depends(current_user), s=Depen
     if not r.total_marks:
         r.total_marks = sum(q.marks for sec in f.sections for q in sec.questions)
     s.commit(); return response_out(s, f, r)
+@app.get("/api/forms/{fid}/responses/{rid}/certificate.pdf")
+def certificate(fid: str, rid: str, user=Depends(current_user), s=Depends(db)):
+    f = own_form(s, user, fid)
+    r = s.query(FormResponse).filter_by(id=rid, form_id=f.id).first()
+    if not r: raise HTTPException(404, "Response not found")
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.pdfgen import canvas
+    buf = io.BytesIO(); c = canvas.Canvas(buf, pagesize=landscape(A4)); W, H = landscape(A4)
+    c.setStrokeColorRGB(0.06, 0.46, 0.43); c.setLineWidth(4); c.rect(36, 36, W-72, H-72)
+    c.setFillColorRGB(0.04, 0.15, 0.25); c.setFont("Helvetica-Bold", 30)
+    c.drawCentredString(W/2, H-130, "Certificate of Achievement")
+    c.setFont("Helvetica", 16); c.drawCentredString(W/2, H-180, "This is to certify that")
+    c.setFont("Helvetica-Bold", 26); c.drawCentredString(W/2, H-225, r.student_name or "Student")
+    c.setFont("Helvetica", 16)
+    pct = round(r.score/r.total_marks*100, 1) if r.score is not None and r.total_marks else "-"
+    c.drawCentredString(W/2, H-270, f"has successfully completed '{f.title}'")
+    c.drawCentredString(W/2, H-305, f"Score: {r.score} / {r.total_marks}  ({pct}%)   Register No: {r.register_number}")
+    c.setFont("Helvetica", 12); c.drawCentredString(W/2, 90, "Powered by SmartForm AI")
+    c.showPage(); c.save()
+    return Response(buf.getvalue(), media_type="application/pdf",
+                    headers={"Content-Disposition": f"attachment; filename=certificate-{r.register_number or rid[:8]}.pdf"})
 @app.post("/api/forms/{fid}/release-results")
 def release(fid: str, user=Depends(current_user), s=Depends(db)):
     f = own_form(s, user, fid); f.results_released = True
