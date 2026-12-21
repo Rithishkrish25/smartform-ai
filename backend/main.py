@@ -32,7 +32,11 @@ UPLOAD_DIR = Path("/tmp/uploads") if os.getenv("VERCEL") else BASE / "uploads"
 if DATABASE_URL.startswith("postgres"):  # Neon/Vercel Postgres via psycopg v3
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg://", 1).replace(
         "postgresql://", "postgresql+psycopg://", 1)
-engine = create_engine(DATABASE_URL, poolclass=NullPool, connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {})
+if DATABASE_URL.startswith("sqlite"):
+    engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+else:
+    engine = create_engine(DATABASE_URL, pool_size=5, max_overflow=5, pool_recycle=300,
+                           pool_pre_ping=True, connect_args={"connect_timeout": 10})
 Session = sessionmaker(bind=engine, autoflush=False)
 Base = declarative_base()
 now = lambda: datetime.now(timezone.utc)
