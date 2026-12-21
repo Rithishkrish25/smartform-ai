@@ -269,7 +269,7 @@ class FormIn(BaseModel):
     audience: dict = {}; sections: list[SectionIn] = []
 class SubmitIn(BaseModel):
     student_name: str = ""; student_email: str = ""; register_number: str = ""
-    class_name: str = ""; department: str = ""; answers: dict = {}
+    class_name: str = ""; department: str = ""; answers: dict = {}; access_code: str = ""
 class ImportIn(BaseModel):
     text: str; use_ai: bool = False
 class GenerateIn(BaseModel):
