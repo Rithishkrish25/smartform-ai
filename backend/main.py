@@ -414,6 +414,8 @@ def create_form(body: FormIn, user=Depends(current_user), s=Depends(db)):
 @app.post("/api/forms/publish-new")
 def create_and_publish(body: FormIn, user=Depends(current_user), s=Depends(db)):
     require(user, ["admin", "faculty"])
+    if not (body.title or "").strip() or body.title.strip().lower() == "untitled form":
+        raise HTTPException(400, "Form name is compulsory. Please enter a form name before publishing.")
     f = Form(institution_id=user.institution_id, owner_id=user.id, slug=slugify(body.title), status="published")
     s.add(f); s.flush(); save_form_body(s, f, body); audit(s, user, "form_published", f.title); s.commit()
     return {"id": f.id, "slug": f.slug, "status": f.status, "public_url": f"/forms/{f.slug}"}
@@ -441,6 +443,11 @@ def delete_form(fid: str, user=Depends(current_user), s=Depends(db)):
 @app.post("/api/forms/{fid}/status")
 def set_status(fid: str, body: dict, user=Depends(current_user), s=Depends(db)):
     f = own_form(s, user, fid); st = body.get("status")
+    if st == "published":
+        if not (f.title or "").strip() or f.title.strip().lower() == "untitled form":
+            raise HTTPException(400, "Form name is compulsory. Please enter a form name before publishing.")
+        if not [q for sec in f.sections for q in sec.questions if q.qtype != "section_heading"]:
+            raise HTTPException(400, "Add at least one question before publishing.")
     if st not in ("draft", "published", "closed"): raise HTTPException(400, "Invalid status")
     if st == "published" and not any(sec.questions for sec in f.sections):
         raise HTTPException(400, "Add at least one question before publishing")
@@ -549,11 +556,15 @@ def submit(slug: str, body: SubmitIn, s=Depends(db)):
         raise HTTPException(403, "This form is only for department(s): " + ", ".join(aud["departments"]))
     if atype == "selected" and aud.get("emails") and body.student_email.lower() not in [e.lower() for e in aud["emails"]]:
         raise HTTPException(403, "This form is only for selected students. Use your invited email.")
-    if st.get("one_response"):
+    if st.get("collect_name") is not False and not body.student_name.strip():
+        raise HTTPException(400, "Your full name is compulsory.")
+    if st.get("collect_register") and not body.register_number.strip():
+        raise HTTPException(400, "Register number is compulsory.")
+    if st.get("one_response", True if st.get("quiz") else False):
         dup = s.query(FormResponse).filter_by(form_id=f.id).filter(
             (FormResponse.student_email == body.student_email) & (body.student_email != "") |
             (FormResponse.register_number == body.register_number) & (body.register_number != "")).first()
-        if dup: raise HTTPException(400, "You have already submitted this form.")
+        if dup: raise HTTPException(400, "You have already attended this test. Only one attempt is allowed.")
     questions = [q for sec in f.sections for q in sec.questions]
     for q in questions:
         v = body.answers.get(q.id)
@@ -961,6 +972,29 @@ def call_ai(s, user, feature, prompt, max_output=None):
     s.add(AICache(key=cache_key, result=json.dumps(result))); s.commit()
     return result, False
 
+@app.post("/api/ai/parse-file")
+async def parse_file(file: UploadFile = File(...), user=Depends(current_user)):
+    require(user, ["admin", "faculty"])
+    data = await file.read()
+    if len(data) > 10*1024*1024: raise HTTPException(400, "File larger than 10 MB")
+    name = (file.filename or "").lower()
+    if name.endswith(".docx"):
+        import zipfile, io as _io, xml.etree.ElementTree as ET
+        try:
+            z = zipfile.ZipFile(_io.BytesIO(data)); xml = z.read("word/document.xml")
+        except Exception: raise HTTPException(400, "Could not read this Word file. Save it as .docx and try again.")
+        ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+        root = ET.fromstring(xml); lines = []
+        for para in root.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"):
+            t = "".join(n.text or "" for n in para.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t"))
+            lines.append(t)
+        text = "\n".join(lines)
+    elif name.endswith((".txt", ".md")):
+        text = data.decode("utf-8", "ignore")
+    else:
+        raise HTTPException(400, "Please upload a Word (.docx) or text (.txt) file.")
+    qs = parse_questions_text(text)
+    return {"questions": qs, "count": len(qs), "tokens_used": 0, "source": "word-file-local-parser"}
 @app.post("/api/ai/import")
 def ai_import(body: ImportIn, user=Depends(current_user), s=Depends(db)):
     require(user, ["admin", "faculty"])
@@ -1039,10 +1073,11 @@ def health(): return {"ok": True, "ai_configured": bool(ai_key()), "provider": A
 
 # ---------- frontend ----------
 FRONT = BASE / "frontend" / "index.html"
+_front_cache = FRONT.read_text() if FRONT.exists() else "<h1>SmartForm AI API running</h1>"
 @app.get("/")
 @app.get("/forms/{slug}")
 def index(slug: str = ""):
-    return FileResponse(FRONT) if FRONT.exists() else HTMLResponse("<h1>SmartForm AI API running</h1>")
+    return HTMLResponse(_front_cache, headers={"Cache-Control": "public, max-age=60, stale-while-revalidate=300"})
 
 if __name__ == "__main__":
     import uvicorn; uvicorn.run(app, host="0.0.0.0", port=int(os.getenv("PORT", "8000")))

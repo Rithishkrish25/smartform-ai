@@ -54,7 +54,7 @@ let token=localStorage.getItem('sf_token')||'', me=null;
 async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(opts.headers||{})}});
  const d=await r.json().catch(()=>({}));
  if(r.status===401&&!path.includes('/auth/')){token='';me=null;localStorage.removeItem('sf_token');
-  location.hash='#/login';render();throw new Error('Session expired macha — marupadiyum login pannu')}
+  location.hash='#/login';render();throw new Error('Session expired. Please login again.')}
  if(!r.ok) throw new Error(d.detail||('Error '+r.status)); return d}
 function toast(m){$('#toast').innerHTML=`<div class="toast">${esc(m)}</div>`;setTimeout(()=>$('#toast').innerHTML='',3800)}
 function err(e){toast(e.message)}
@@ -73,11 +73,10 @@ function loginView(){$('#app').innerHTML=`<div class="wrap narrow" style="paddin
  <div style="text-align:center;margin-bottom:22px"><div class="logo" style="font-size:34px">Smart<span>Form</span> AI</div>
  <p class="mut" style="font-size:15px">Professional forms & assessments for colleges — paste questions, tap answers, share one link, see rank list & download Excel/PDF.</p></div>
  <div class="card"><h2 style="margin-top:0">Login</h2>
- <label>Email</label><input id="email" value="faculty@smartform.local">
- <label>Password</label><input id="pw" type="password" value="faculty123">
+ <label>Email</label><input id="email" placeholder="you@college.edu" autocomplete="username">
+ <label>Password</label><input id="pw" type="password" placeholder="Password" autocomplete="current-password">
  <p><button class="btn" style="width:100%" onclick="doLogin()">Login</button></p>
- <p class="mut">Demo accounts — admin@smartform.local / admin123 · faculty@smartform.local / faculty123 · student@smartform.local / student123<br>
- New here? <a href="#" onclick="event.preventDefault();registerView()">Create an account</a></p></div></div>`}
+ <p class="mut">New here? <a href="#" onclick="event.preventDefault();registerView()">Create an account</a></p></div></div>`}
 async function doLogin(){try{const d=await api('/api/auth/login',{method:'POST',body:JSON.stringify({email:$('#email').value,password:$('#pw').value})});
  token=d.token;me=d.user;localStorage.setItem('sf_token',token);location.hash='#/';render()}catch(e){err(e)}}
 function registerView(){$('#app').innerHTML=`<div class="wrap narrow" style="padding-top:56px"><div class="card">
@@ -110,7 +109,7 @@ function formCards(forms){if(!forms.length)return '<div class="card mut">No form
 async function formsList(){shell('<p class="mut">Loading…</p>');const forms=await api('/api/forms');
  shell(`<div class="row"><h2 style="margin:0">My forms</h2><div class="sp"></div><button class="btn" onclick="newForm()">+ Create form</button></div><br>${formCards(forms)}`)}
 function copyLink(slug){const url=location.origin+'/forms/'+slug;navigator.clipboard?.writeText(url);toast('Link copied: '+url)}
-async function newForm(templateData){try{const body=templateData||{title:'Untitled form',description:'',theme:{color:'#0f766e'},settings:{accepting:true,collect_name:true,collect_email:true,collect_register:true,confirmation:'Your response has been recorded.'},
+async function newForm(templateData){try{const body=templateData||{title:'Untitled form',description:'',theme:{color:'#0f766e'},settings:{accepting:true,collect_name:true,collect_email:true,collect_register:true,one_response:true,confirmation:'Your response has been recorded.'},
  audience:{type:'anyone'},sections:[{title:'Section 1',description:'',questions:[{qtype:'multiple_choice',title:'Question',options:['Option 1','Option 2'],correct:[],required:false,marks:1}]}]};
  const f=await api('/api/forms',{method:'POST',body:JSON.stringify(body)});location.hash='#/edit/'+f.id}catch(e){err(e)}}
 /* ---------- form builder ---------- */
@@ -131,18 +130,19 @@ function drawBuilder(){const st=F.settings;
  <button class="btn ghost sm" onclick="undo()">↩ Undo</button><button class="btn ghost sm" onclick="redo()">↪ Redo</button>
  <button class="btn ghost sm" onclick="previewForm()">Preview</button>
  <button class="btn ghost sm" onclick="shareModal()">Share / QR</button>
- ${F.status!=='published'?`<button class="btn sm" onclick="setStatus('published')">🚀 Publish & get link</button>`:`<button class="btn navy sm" onclick="if(confirm('Close panna students ini answer panna mudiyaadhu. Sure-a?'))setStatus('closed')">Close (stop responses)</button>`}
+ ${F.status!=='published'?`<button class="btn sm" onclick="setStatus('published')">🚀 Publish & get link</button>`:`<button class="btn navy sm" onclick="if(confirm('If you close this form, students cannot answer anymore. Are you sure?'))setStatus('closed')">Close (stop responses)</button>`}
  ${F.status==='closed'?`<button class="btn sm" onclick="setStatus('published')">Reopen</button>`:''}</div><br>
  <div class="card"><div class="cover" style="background:${esc(F.theme.color||'#0f766e')};${F.theme.cover?`background-image:url(${esc(F.theme.cover)});background-size:cover`:''}"></div>
- <input style="font-size:26px;font-weight:800;border:0;padding:4px" value="${esc(F.title)}" onchange="upd(()=>F.title=this.value)" placeholder="Form title">
+ <input style="font-size:26px;font-weight:800;border:0;padding:4px" value="${esc(F.title)}" onchange="upd(()=>F.title=this.value)" placeholder="Form name * (compulsory)">
  <textarea style="border:0" rows="2" placeholder="Form description" onchange="upd(()=>F.description=this.value)">${esc(F.description)}</textarea>
  <div class="row"><label>Theme colour <input type="color" style="width:56px;padding:2px" value="${esc(F.theme.color||'#0f766e')}" onchange="upd(()=>F.theme.color=this.value)"></label>
  <label style="flex:1">Cover image URL<input value="${esc(F.theme.cover||'')}" onchange="upd(()=>F.theme.cover=this.value)" placeholder="https://…"></label>
  <label style="flex:1">Institution logo URL<input value="${esc(F.theme.logo||'')}" onchange="upd(()=>F.theme.logo=this.value)" placeholder="https://…"></label></div></div>
  <div class="card" style="border:2px solid var(--teal2)"><h3 style="margin-top:0">⚡ Quick add — paste all questions & choices together</h3>
- <p class="mut" style="margin-top:0">10 questions irundhaalum fulla paste pannu macha — question-um choice-um naane pirikkiren. Last-la correct answer mattum tap panni finalise pannu. <b>0 AI tokens.</b></p>
- <textarea id="quickPaste" rows="7" placeholder="1. What is AI? A) ML B) Human intelligence C) Simulation of human intelligence D) Data science&#10;2. Which language is used in AI?&#10;A) Python&#10;B) Java&#10;C) HTML&#10;D) CSS&#10;... apdiye 10 question-um paste pannu. Answer key irundha last line: Answers: 1-C 2-A"></textarea>
+ <p class="mut" style="margin-top:0">Paste all questions and choices together — the system splits them automatically. At the end, just tap the correct answer for each question. <b>0 AI tokens.</b></p>
+ <textarea id="quickPaste" rows="7" placeholder="1. What is AI? A) ML B) Human intelligence C) Simulation of human intelligence D) Data science&#10;2. Which language is used in AI?&#10;A) Python&#10;B) Java&#10;C) HTML&#10;D) CSS&#10;... paste all questions like this. If you have the answer key, add last line: Answers: 1-C 2-A"></textarea>
  <div class="row" style="margin-top:10px"><button class="btn" style="padding:12px 22px" onclick="runQuickImport()">⚡ Split questions & choices</button>
+ <label class="btn navy" style="cursor:pointer">📄 Insert Word file<input type="file" accept=".docx,.txt" style="display:none" onchange="wordImport(this)"></label>
  <button class="btn navy" onclick="aiGenerateModal()">🤖 AI Generate</button>
  <button class="btn ghost" onclick="bankPicker()">🏦 Question bank</button>
  <span class="mut" id="quickState"></span></div></div>
@@ -201,7 +201,9 @@ function toggleCorrect(si,qi,oi,on){upd(()=>{const q=F.sections[si].questions[qi
  else q.correct=on?[q.options[oi]]:[]})}
 function renameOption(si,qi,oi,val){upd(()=>{const q=F.sections[si].questions[qi];const old=q.options[oi];q.options[oi]=val;
  q.correct=(q.correct||[]).map(c=>c===old?val:c)})}
-async function setStatus(st){try{await api('/api/forms/'+F.id,{method:'PUT',body:JSON.stringify(F)});
+async function setStatus(st){if(st==='published'&&(!F.title.trim()||F.title.trim().toLowerCase()==='untitled form'))
+ return toast('Form name is compulsory. Please enter a form name before publishing.');
+ try{await api('/api/forms/'+F.id,{method:'PUT',body:JSON.stringify(F)});
  const d=await api('/api/forms/'+F.id+'/status',{method:'POST',body:JSON.stringify({status:st})});F.status=st;drawBuilder();
  toast(st==='published'?'Published! Share: '+location.origin+d.public_url:'Form '+st);if(st==='published')shareModal()}catch(e){err(e)}}
 function shareModal(){const url=location.origin+'/forms/'+F.slug;
@@ -210,6 +212,8 @@ function shareModal(){const url=location.origin+'/forms/'+F.slug;
  <p style="text-align:center"><img alt="QR code" style="width:190px" src="/api/public/forms/${F.slug}/qr.svg" onerror="this.remove()"></p>
  <div class="row"><a class="btn ghost" target="_blank" href="/forms/${F.slug}">Preview public form</a>
  <a class="btn ghost" target="_blank" href="https://wa.me/?text=${encodeURIComponent(F.title+' '+url)}">Share on WhatsApp</a>
+ <button class="btn" onclick="downloadExport('${F.id}','xlsx')">⬇ Excel report</button>
+ <button class="btn navy" onclick="downloadExport('${F.id}','pdf')">⬇ PDF report</button>
  <div class="sp"></div><button class="btn ghost" onclick="closeModal()">Close</button></div>`)}
 async function saveAsTemplate(){try{await api('/api/templates/from-form/'+F.id,{method:'POST',body:JSON.stringify({name:F.title})});toast('Saved as template ✓')}catch(e){err(e)}}
 async function duplicateThis(){try{const f=await api('/api/forms/'+F.id+'/duplicate',{method:'POST'});location.hash='#/edit/'+f.id}catch(e){err(e)}}
@@ -239,16 +243,24 @@ function settingsCard(st){const chk=(k,l)=>`<label class="switch"><input type="c
  <label>Show results<select onchange="upd(()=>F.settings.show_results=this.value)">
   <option value="later" ${st.show_results!=='immediate'?'selected':''}>Later (when I release)</option>
   <option value="immediate" ${st.show_results==='immediate'?'selected':''}>Immediately after submit</option></select></label>
- <span class="mut">Total marks: ${F.sections.flatMap(s=>s.questions).reduce((a,q)=>a+(+q.marks||0),0)}</span></div></div>`}
+ <label>Test duration (minutes, 0 = no timer)<input type="number" style="width:110px" value="${st.duration_minutes||0}" onchange="upd(()=>F.settings.duration_minutes=+this.value)"></label>
+ <span class="mut">Total marks: <b>${F.sections.flatMap(s=>s.questions).reduce((a,q)=>a+(+q.marks||0),0)}</b> (adjust marks per question or use Apply to all)</span></div></div>`}
 
 /* ---------- AI import / generate with review ---------- */
 let reviewQs=[], reviewNote='';
+async function wordImport(input){const f=input.files[0];if(!f)return;$('#quickState').textContent='Reading Word file…';
+ const fd=new FormData();fd.append('file',f);
+ try{const r=await fetch('/api/ai/parse-file',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd});
+ const d=await r.json();if(!r.ok)throw new Error(d.detail||'Could not read file');
+ reviewQs=d.questions.map(q=>({...q,_sel:!q.duplicate}));
+ reviewModal('✅ '+d.questions.length+' questions read from your Word file (0 AI tokens). Final step: tap the correct answer for each question.')}
+ catch(e){err(e)}finally{$('#quickState')&&($('#quickState').textContent='');input.value=''}}
 async function runQuickImport(){const text=$('#quickPaste').value.trim();
- if(!text)return toast('First questions paste pannu macha');
- $('#quickState').textContent='Pirikkiren… (splitting)';
+ if(!text)return toast('Please paste the questions first.');
+ $('#quickState').textContent='Splitting questions…';
  try{const d=await api('/api/ai/import',{method:'POST',body:JSON.stringify({text,use_ai:false})});
  reviewQs=d.questions.map(q=>({...q,_sel:!q.duplicate}));
- reviewModal(`✅ ${d.questions.length} questions pirichiten (0 tokens). Ippo last step: ovvoru question-kum correct answer-a tap panni finalise pannu.`)}
+ reviewModal(`✅ ${d.questions.length} questions split successfully (0 AI tokens). Final step: tap the correct answer for each question.`)}
  catch(e){err(e)}finally{$('#quickState')&&($('#quickState').textContent='')}}
 function aiImportModal(){modal(`<h3 style="margin-top:0">📋 AI Import questions</h3>
  <p class="mut">Paste questions from ChatGPT, Word, PDF text, notes or a question paper (up to ~100 at once).
@@ -310,7 +322,7 @@ function reviewModal(note){reviewNote=note;const answered=reviewQs.filter(q=>q.c
       style="width:42px;height:42px;border-radius:50%;font-weight:800;border:2px solid ${on?'#0f766e':'#cbd5e1'};
       background:${on?'#0f766e':'#fff'};color:${on?'#fff':'#334155'}">${on?'✓':'ABCD'[oi]||oi+1}</button>
     <input type="text" value="${esc(o)}" onchange="reviewQs[${i}].options[${oi}]=this.value"></div>`}).join('')}
-  ${q.correct?.length?`<div style="color:#0f766e;font-weight:700">✅ Correct answer: ${esc(q.correct.join(', '))}</div>`:'<div style="color:#b45309;font-weight:600;font-size:13px">👆 Correct answer-ku A / B / C / D round button-a tap pannu macha</div>'}
+  ${q.correct?.length?`<div style="color:#0f766e;font-weight:700">✅ Correct answer: ${esc(q.correct.join(', '))}</div>`:'<div style="color:#b45309;font-weight:600;font-size:13px">👆 Tap the A / B / C / D round button to mark the correct answer</div>'}
   ${(q.warnings||[]).map(w=>`<div style="color:#b45309;font-size:13px">⚠ ${esc(w)}</div>`).join('')}
  </div>`).join('')}
  <div class="row"><button class="btn ghost" onclick="importReviewed()">Add to form only</button>
@@ -324,12 +336,14 @@ async function regenOne(i){try{const q=reviewQs[i];const d=await api('/api/ai/re
  reviewQs[i]={...d.questions[0],_sel:true};reviewModal('Regenerated 1 question.')}catch(e){err(e)}}
 function applyBulk(){const t=$('#bulkType').value,m=+$('#bulkMarks').value,r=$('#bulkReq').checked;
  reviewQs.forEach(q=>{if(t)q.qtype=t;q.marks=m;q.required=r});reviewModal(reviewNote);
- toast('Ellathukum apply panniten ✓')}
+ toast('Applied to all questions ✓')}
 async function importAndPublish(){
+ if(!F.title.trim()||F.title.trim().toLowerCase()==='untitled form')
+  return toast('Form name is compulsory. Please enter a form name before publishing.');
  const missing=reviewQs.filter(q=>q._sel&&q.options?.length&&!q.correct?.length).length;
- if(missing&&!confirm(missing+' question-ku innum correct answer tap pannala. Apdiye publish pannava?'))return;
+ if(missing&&!confirm(missing+'  question(s) have no correct answer marked yet. Publish anyway?'))return;
  importReviewed();
- F.settings={...F.settings,quiz:true,accepting:true,collect_name:true,collect_register:true,
+ F.settings={...F.settings,quiz:true,accepting:true,collect_name:true,collect_register:true,one_response:true,
    show_results:F.settings.show_results||'later'};
  try{let d;
  try{await api('/api/forms/'+F.id,{method:'PUT',body:JSON.stringify(F)});
@@ -337,7 +351,7 @@ async function importAndPublish(){
  catch(e){d=await api('/api/forms/publish-new',{method:'POST',body:JSON.stringify(F)});
   F.id=d.id;F.slug=d.slug;}
  F.status='published';drawBuilder();shareModal();
- toast('✅ Test ready! Indha link-a students-ku anuppu macha')}catch(e){err(e)}}
+ toast('✅ Test is ready! Share this link with your students.')}catch(e){err(e)}}
 function importReviewed(){const sel=reviewQs.filter(q=>q._sel).map(({_sel,warnings,duplicate,...q})=>({description:'',columns:[],correct:[],required:true,negative_marks:0,image_url:'',validation:{},...q}));
  if(!sel.length)return toast('Select at least one question');
  upd(()=>F.sections[F.sections.length-1].questions.push(...sel));closeModal();toast(sel.length+' questions added ✓')}
@@ -379,19 +393,22 @@ let pubForm=null,pubSlug='';
 function saveDraft(){if(pubSlug)localStorage.setItem('sf_draft_'+pubSlug,JSON.stringify(pubAnswers))}
 function refreshPub(){drawPublic()}
 async function publicView(slug){pubSlug=slug;$('#app').innerHTML='<div class="wrap narrow"><p class="mut">Loading form…</p></div>';
- try{pubForm=await api('/api/public/forms/'+slug);pubAnswers=JSON.parse(localStorage.getItem('sf_draft_'+slug)||'{}');drawPublic()}
+ try{pubForm=await api('/api/public/forms/'+slug);pubAnswers=JSON.parse(localStorage.getItem('sf_draft_'+slug)||'{}');drawPublic();startTimer();updProgress()}
  catch(e){$('#app').innerHTML=`<div class="wrap narrow"><div class="card"><h2>Form not found</h2><p class="mut">${esc(e.message)}</p></div></div>`}}
 function drawPublic(){const f=pubForm,st=f.settings||{};
  $('#app').innerHTML=`<div class="wrap narrow">
  <div class="card"><div class="cover" style="background:${esc(f.theme?.color||'#0f766e')};${f.theme?.cover?`background-image:url(${esc(f.theme.cover)});background-size:cover`:''}"></div>
  ${f.theme?.logo?`<img src="${esc(f.theme.logo)}" style="height:52px">`:''}
  <h1 style="margin:4px 0">${esc(f.title)}</h1><p class="mut">${esc(f.description||'')}</p>
- ${st.quiz?'<span class="badge">Quiz</span>':''} <span class="mut">* Required</span></div>
+ ${st.quiz?'<span class="badge">Quiz</span>':''} <span class="mut">* Required · One attempt only</span>
+ ${st.duration_minutes?`<span class="badge" id="timerBadge">⏱ ${st.duration_minutes}:00</span>`:''}
+ <div class="bar" style="margin-top:12px"><i id="progBar" style="width:0%"></i></div>
+ <div class="mut" id="progText"></div></div>
  ${f.closed_reason?`<div class="card"><h3>${esc(f.closed_reason)}</h3></div>`:`
  <div class="card"><h3 style="margin-top:0">Your details</h3>
  ${st.collect_name!==false?'<label>Full name *</label><input id="sName">':''}
  ${st.collect_email?'<label>Email</label><input id="sEmail" type="email">':''}
- ${st.collect_register?'<label>Register number</label><input id="sReg">':''}
+ ${st.collect_register?'<label>Register number *</label><input id="sReg">':''}
  <label>Class</label><input id="sClass" placeholder="CSE-A">
  <label>Department</label><input id="sDept" placeholder="Computer Science"></div>
  ${f.sections.map(sec=>`<div class="card" style="background:#f8fafc"><h3 style="margin-top:0">${esc(sec.title)}</h3>
@@ -403,6 +420,16 @@ function drawPublic(){const f=pubForm,st=f.settings||{};
  <div class="row"><button class="btn" style="padding:13px 34px" onclick="submitPublic()">Submit</button>
  <span class="mut">Answers auto-save on this device until you submit.</span></div>`}
  <p class="mut" style="text-align:center">Powered by SmartForm AI</p></div>`}
+let _timer=null;
+function startTimer(){clearInterval(_timer);const mins=pubForm.settings?.duration_minutes;if(!mins)return;
+ let left=mins*60;_timer=setInterval(()=>{left--;const b=document.getElementById('timerBadge');
+ if(b)b.textContent='⏱ '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+ if(left<=0){clearInterval(_timer);toast('Time is over. Submitting your answers…');submitPublic()}},1000)}
+function updProgress(){const qs=pubForm.sections.flatMap(x=>x.questions).filter(q=>q.qtype!=='section_heading');
+ const done=qs.filter(q=>{const v=pubAnswers[q.id];return v!==undefined&&v!==''&&!(Array.isArray(v)&&!v.length)}).length;
+ const bar=document.getElementById('progBar'),tx=document.getElementById('progText');
+ if(bar)bar.style.width=(qs.length?done/qs.length*100:0)+'%';
+ if(tx)tx.textContent=done+' / '+qs.length+' questions answered'}
 async function submitPublic(){try{const payload=JSON.stringify({
  student_name:$('#sName')?.value||'',student_email:$('#sEmail')?.value||'',register_number:$('#sReg')?.value||'',
  class_name:$('#sClass')?.value||'',department:$('#sDept')?.value||'',answers:pubAnswers});
@@ -444,6 +471,7 @@ async function responsesView(fid){shell('<p class="mut">Loading responses…</p>
    ['📉 Lowest mark',lo?lo.score+' / '+lo.total_marks+' — '+esc(lo.student_name):'—'],
    ['Average %',d.average_percent??'—'],['✅ Passed',d.pass_count]]
   .map(([k,v])=>`<div class="card"><div class="mut">${k}</div><div class="stat" style="font-size:20px">${v}</div></div>`).join('')}</div>`})()}
+ ${chartsCard(d)}
  <div class="card"><h3 style="margin-top:0">Question-wise analytics</h3>
  ${d.question_stats.map(q=>{const max=Math.max(1,...Object.values(q.values));
   return `<p><b>${esc(q.question)}</b> <span class="mut">${q.answered} answered${q.correct?`, ${q.correct} correct`:''}</span></p>
@@ -452,6 +480,22 @@ async function responsesView(fid){shell('<p class="mut">Loading responses…</p>
  <div class="card"><div class="row"><h3 style="margin:0">🏅 Rank list — highest to lowest</h3><div class="sp"></div>
  <input style="width:240px" placeholder="Search name / email / register no" oninput="filterResp(this.value)"></div>
  <div id="respList">${respTable(fid,d.responses)}</div></div>`)}
+function chartsCard(d){const rows=d.responses.filter(r=>r.score!=null);
+ const bands=[['90-100%',90,101],['75-89%',75,90],['60-74%',60,75],['40-59%',40,60],['Below 40%',0,40]];
+ const bc=bands.map(([l,a,b])=>[l,rows.filter(r=>r.percent>=a&&r.percent<b).length]);
+ const maxB=Math.max(1,...bc.map(x=>x[1]));
+ const byClass={};d.responses.forEach(r=>{const k=r.class_name||'Not specified';byClass[k]=(byClass[k]||0)+1});
+ const maxC=Math.max(1,...Object.values(byClass));
+ const top=[...rows].sort((a,b)=>b.score-a.score).slice(0,3);
+ const bar=(l,c,m,col)=>`<div class="row"><span style="width:130px" class="mut">${esc(l)}</span>
+  <div class="bar" style="flex:1"><i style="width:${c/m*100}%;${col?'background:'+col:''}"></i></div><b>${c}</b></div>`;
+ return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+ <div class="card"><h3 style="margin-top:0">📊 Marks distribution</h3>
+ ${bc.map(([l,c],i)=>bar(l,c,maxB,['#0f766e','#14b8a6','#38bdf8','#f59e0b','#dc2626'][i])).join('')}
+ <p class="mut">👥 Attended: <b>${d.total}</b> · ✅ Passed: <b>${d.pass_count}</b> · ❌ Failed: <b>${Math.max(0,rows.length-d.pass_count)}</b></p></div>
+ <div class="card"><h3 style="margin-top:0">🏫 Attendance by class</h3>
+ ${Object.entries(byClass).map(([l,c])=>bar(l,c,maxC)).join('')||'<p class="mut">No responses yet.</p>'}
+ <h3>🏆 Top 3</h3>${top.map((r,i)=>`<p>${['🥇','🥈','🥉'][i]} <b>${esc(r.student_name)}</b> — ${r.score}/${r.total_marks} (${r.percent}%)</p>`).join('')||'<p class="mut">—</p>'}</div></div>`}
 function respTable(fid,rows){window._respRows=rows;window._respFid=fid;
  if(!rows.length)return '<p class="mut">No responses yet. Publish the form and share its link.</p>';
  rows=[...rows].sort((a,b)=>(b.score??-1)-(a.score??-1));window._respRows=rows;
@@ -461,7 +505,7 @@ function respTable(fid,rows){window._respRows=rows;window._respFid=fid;
  <td>${r.pass==null?'—':r.pass?'<span class="badge">Pass</span>':'<span class="badge closed">Fail</span>'}</td>
  <td><button class="btn ghost sm" onclick="viewResponse(${i})">View / Evaluate</button>
  <button class="btn danger sm" onclick="delResp('${r.id}')">Delete</button></td></tr>`).join('')}</table>`}
-async function delResp(rid){if(!confirm('Indha response-a delete pannidava?'))return;
+async function delResp(rid){if(!confirm('Delete this response?'))return;
  try{await api(`/api/forms/${window._respFid}/responses/${rid}`,{method:'DELETE'});toast('Response deleted');responsesView(window._respFid)}catch(e){err(e)}}
 async function changePw(){const cur=prompt('Current password:');if(!cur)return;const nw=prompt('New password (min 8 characters):');if(!nw)return;
  try{await api('/api/auth/change-password',{method:'POST',body:JSON.stringify({current_password:cur,new_password:nw})});toast('Password changed ✓')}catch(e){err(e)}}
