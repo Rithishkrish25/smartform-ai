@@ -237,6 +237,10 @@ function settingsCard(st){const chk=(k,l)=>`<label class="switch"><input type="c
  <div class="row"><label style="flex:1">Allowed classes (comma separated, if audience=class)<input value="${esc((F.audience?.classes||[]).join(', '))}" onchange="upd(()=>F.audience={...(F.audience||{}),classes:this.value.split(',').map(x=>x.trim()).filter(Boolean)})"></label>
  <label style="flex:1">Allowed departments (if audience=department)<input value="${esc((F.audience?.departments||[]).join(', '))}" onchange="upd(()=>F.audience={...(F.audience||{}),departments:this.value.split(',').map(x=>x.trim()).filter(Boolean)})"></label>
  <label style="flex:1">Selected student emails (if audience=selected)<input value="${esc((F.audience?.emails||[]).join(', '))}" onchange="upd(()=>F.audience={...(F.audience||{}),emails:this.value.split(',').map(x=>x.trim()).filter(Boolean)})"></label></div>
+ <div class="row"><label style="flex:1">🔒 Only college email domain (e.g. ritrjpm.ac.in)<input value="${esc(st.allowed_domain||'')}" placeholder="ritrjpm.ac.in" onchange="upd(()=>{F.settings.allowed_domain=this.value.trim();F.settings.collect_email=true})"></label>
+ <label style="flex:1">Only these student emails (comma separated)<input value="${esc((st.allowed_emails||[]).join(', '))}" placeholder="953624243082@ritrjpm.ac.in, ..." onchange="upd(()=>{F.settings.allowed_emails=this.value.split(',').map(x=>x.trim()).filter(Boolean);F.settings.collect_email=true})"></label>
+ <label>Access code (optional)<input value="${esc(st.access_code||'')}" placeholder="e.g. CSE2026" onchange="upd(()=>F.settings.access_code=this.value.trim())"></label></div>
+ <p class="mut">If a college domain is set, personal Gmail accounts cannot submit. Only @domain emails are accepted.</p>
  <label>Confirmation message<input value="${esc(st.confirmation||'Your response has been recorded.')}" onchange="upd(()=>F.settings.confirmation=this.value)"></label>
  <h3>Quiz settings</h3><div class="row">${chk('quiz','Quiz mode (auto-evaluate correct answers)')}
  <label>Pass %<input type="number" style="width:80px" value="${st.pass_percent??40}" onchange="upd(()=>F.settings.pass_percent=+this.value)"></label>
@@ -407,7 +411,8 @@ function drawPublic(){const f=pubForm,st=f.settings||{};
  ${f.closed_reason?`<div class="card"><h3>${esc(f.closed_reason)}</h3></div>`:`
  <div class="card"><h3 style="margin-top:0">Your details</h3>
  ${st.collect_name!==false?'<label>Full name *</label><input id="sName">':''}
- ${st.collect_email?'<label>Email</label><input id="sEmail" type="email">':''}
+ ${(st.collect_email||st.allowed_domain||st.allowed_emails?.length)?`<label>${st.allowed_domain?'College email * (@'+esc(st.allowed_domain)+' only)':'Email *'}</label><input id="sEmail" type="email" placeholder="${st.allowed_domain?'953624243082@'+esc(st.allowed_domain):''}">`:''}
+ ${st.access_code?'<label>Access code *</label><input id="sCode">':''}
  ${st.collect_register?'<label>Register number *</label><input id="sReg">':''}
  <label>Class</label><input id="sClass" placeholder="CSE-A">
  <label>Department</label><input id="sDept" placeholder="Computer Science"></div>
@@ -432,7 +437,7 @@ function updProgress(){const qs=pubForm.sections.flatMap(x=>x.questions).filter(
  if(tx)tx.textContent=done+' / '+qs.length+' questions answered'}
 async function submitPublic(){try{const payload=JSON.stringify({
  student_name:$('#sName')?.value||'',student_email:$('#sEmail')?.value||'',register_number:$('#sReg')?.value||'',
- class_name:$('#sClass')?.value||'',department:$('#sDept')?.value||'',answers:pubAnswers});
+ class_name:$('#sClass')?.value||'',department:$('#sDept')?.value||'',access_code:$('#sCode')?.value||'',answers:pubAnswers});
  const d=editCtx?await api(`/api/public/responses/${editCtx.rid}?token=${encodeURIComponent(editCtx.tok)}`,{method:'PUT',body:payload})
    .then(x=>({...x,confirmation:'Your updated response has been saved.',edit_token:editCtx.tok}))
   :await api('/api/public/forms/'+pubSlug+'/submit',{method:'POST',body:payload});

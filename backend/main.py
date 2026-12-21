@@ -556,6 +556,14 @@ def submit(slug: str, body: SubmitIn, s=Depends(db)):
         raise HTTPException(403, "This form is only for department(s): " + ", ".join(aud["departments"]))
     if atype == "selected" and aud.get("emails") and body.student_email.lower() not in [e.lower() for e in aud["emails"]]:
         raise HTTPException(403, "This form is only for selected students. Use your invited email.")
+    dom = (st.get("allowed_domain") or "").strip().lower().lstrip("@")
+    if dom and not body.student_email.strip().lower().endswith("@" + dom):
+        raise HTTPException(403, f"Only college email accounts (@{dom}) can attend this test. Personal email (Gmail etc.) is not allowed.")
+    allowed = [e.strip().lower() for e in (st.get("allowed_emails") or []) if e.strip()]
+    if allowed and body.student_email.strip().lower() not in allowed:
+        raise HTTPException(403, "Only selected students can attend this test. Your email is not in the allowed list.")
+    if st.get("access_code") and body.access_code.strip() != str(st["access_code"]).strip():
+        raise HTTPException(403, "Wrong access code. Ask your staff for the correct code.")
     if st.get("collect_name") is not False and not body.student_name.strip():
         raise HTTPException(400, "Your full name is compulsory.")
     if st.get("collect_register") and not body.register_number.strip():
