@@ -406,14 +406,23 @@ def dashboard(user=Depends(current_user), s=Depends(db)):
       "published": sum(f.status == "published" for f in forms), "drafts": sum(f.status == "draft" for f in forms),
       "total_responses": len(resp), "average_percent": round(sum(scores)/len(scores), 1) if scores else None,
       "ai_requests": len(usage), "ai_tokens": sum(u.input_tokens + u.output_tokens for u in usage),
-      "recent": [form_out(s, f) | {"sections": []} for f in forms[:8]]}
+      "recent": [{"id": f.id, "title": f.title, "slug": f.slug, "status": f.status,
+        "response_count": sum(1 for r in resp if r.form_id == f.id), "sections": []} for f in forms[:8]]}
 
 # ---------- forms CRUD ----------
 @app.get("/api/forms")
 def list_forms(user=Depends(current_user), s=Depends(db)):
     q = s.query(Form).filter_by(institution_id=user.institution_id)
     if user.role == "faculty": q = q.filter_by(owner_id=user.id)
-    return [form_out(s, f) | {"sections": []} for f in q.order_by(Form.updated_at.desc())]
+    forms = q.order_by(Form.updated_at.desc()).all()
+    counts = dict(s.query(FormResponse.form_id, func.count(FormResponse.id))
+                  .filter(FormResponse.form_id.in_([f.id for f in forms] or [""]))
+                  .group_by(FormResponse.form_id).all())
+    return [{"id": f.id, "title": f.title, "description": f.description, "slug": f.slug,
+             "status": f.status, "theme": jload(f.theme, {}), "settings": jload(f.settings, {}),
+             "audience": jload(f.audience, {}), "results_released": f.results_released,
+             "owner_id": f.owner_id, "created_at": str(f.created_at), "updated_at": str(f.updated_at),
+             "response_count": counts.get(f.id, 0), "sections": []} for f in forms]
 @app.post("/api/forms")
 def create_form(body: FormIn, user=Depends(current_user), s=Depends(db)):
     require(user, ["admin", "faculty"])
